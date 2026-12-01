@@ -9,3 +9,7 @@
 - 整合者／4.7 步驟 1：`origin/main` 仍是 `0420517`，併入無變化；驗證失敗 1 項 `tests/test_identity.py::test_key_index_record_survives_concurrent_creation_from_separate_processes`（`sqlite3.OperationalError: database is locked`），未建立驗證紀錄、未推送。分支上完整執行 5 次失敗 3 次（含執行者 1 次）；單獨跑 test_identity.py 5 次全過；main 上完整執行 3 次全過。p1 未改 identity 相關程式，因果未定。停止，交使用者決定。
 - 機器未設定 git user.email，本 topic 的 commit 作者是自動推得的 `eason@cengyichengdeMacBook-Pro.local`。
 - 整合者／4.7 診斷：只跑 `test_bat_poc.py`＋`test_identity.py` 各 6 次，分支失敗 2 次、main（`0420517`）也失敗 2 次，都是同一個 identity 並行測試。確認是 main 既有的不穩定測試，與 p1 無關；先前 main 完整執行 3 次全過屬偶然。
+- 使用者核定（選項 1）：重跑一次完整 4.7 驗證，不核准合併或推送 main；identity 並行初始化問題另開 topic（測試直接執行正式 `KeyIndex.record()`，視為可能影響實際並行操作的既有缺陷，原因待查）。
+- 整合者／4.7 步驟 1 重跑：`origin/main` 仍是 `0420517`，併入無變化，受測 `5bbc84f`；`uv run pytest -q` 573 passed、ruff check、ruff format --check 單次執行全過（未重跑、未跳過、未 xfail）。驗證紀錄 `3a21a00` 已推送，訊息保留先前失敗與既有不穩定說明。
+- 整合者／4.7 步驟 2：合併前核對通過（`FINAL=3a21a00`、`Main-Base=0420517` 等於 `origin/main`；本機 main 無額外 commit）。步驟 3 待使用者確認。
+- 作者設定：全域已設 `eason_tseng`；先前 commit 作者保持原樣，不改寫歷史。
