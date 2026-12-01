@@ -1,0 +1,4 @@
+HEAD=c0aed639103bb05cd65811c209fad4235a1711aa status=       0
+identity module: /Users/eason/playground/project/agent-mailroom-kil-integ/src/agent_mailroom/identity.py
+runs=200 workers=8 failed_runs=0 exceptions=0 lookup_failures=0
+uv run python $E/repro200.py 200 8 $R  3.34s user 5.85s system 17% cpu 52.909 total

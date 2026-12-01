@@ -23,3 +23,6 @@
 - 整合者／4.4：p1 首版註解與 commit 訊息措辭超出證據（使用者核定需限縮）；註解由原執行者以 SendMessage 小修正（ec06c21），commit 訊息由 r1 審查指出、新 subagent 以空 commit 更正（0e99924）。
 - 審查者／4.4：r1 在唯讀沙箱下 pytest 因無暫存目錄中止，改跑 ruff、AST 比對；r2 here-document 被沙箱擋下，改用 `python3 -B -c`。git 回報無法建立 `/tmp/xcrun_db-*` 快取，不影響核對。全量測試由 4.6 補上。
 - 審查者／4.4：反向驗證（移除鎖時新測試失敗）只有執行者描述，沒有獨立保存輸出；200 輪輸出未記錄 SHA，版本歸屬依交接紀錄。
+- 整合者／4.5–4.6：squash `9706f5b`，`uv run pytest -q` 576 passed、ruff check／format 通過，驗證紀錄 `524924a` 已推送。
+- 整合者／4.7 步驟 1–2：`origin/main` 仍為 `4775008`，併入無變化；576 passed、ruff 通過，驗證紀錄 `c0aed63`（Main-Base `4775008`）已推送；步驟 2 核對通過。步驟 3 待使用者核定。
+- 整合者：在整合分支頂端 `c0aed63` 重跑 200 輪 8 程序重現（輸出記錄 HEAD），0 失敗、0 例外、0 查回失敗（evidence/repro-integ.txt）。第一次執行少帶 runs 目錄參數而 IndexError，補參數後重跑。

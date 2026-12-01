@@ -1,0 +1,25 @@
+Already up to date.
+OK：受測版本 524924a3255832005df19a80ee25e820d219fba3，main 基準 4775008f585365e34a493886e63091a6f09c835c
+........................................................................ [ 12%]
+........................................................................ [ 25%]
+........................................................................ [ 37%]
+........................................................................ [ 50%]
+........................................................................ [ 62%]
+........................................................................ [ 75%]
+........................................................................ [ 87%]
+........................................................................ [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-kil-integ/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+576 passed, 1 warning in 155.29s (0:02:35)
+All checks passed!
+44 files already formatted
+[feat/key-index-init-lock c0aed63] chore(verify): key-index-init-lock 合併回 main 前整合驗證通過
+To github.com:slam0504/agent-mailroom.git
+   524924a..c0aed63  feat/key-index-init-lock -> feat/key-index-init-lock
+step1 exit=0
+OK：整合分支頂端是 4.7 驗證紀錄，遠端 main 仍是驗證時的版本 FINAL=c0aed639103bb05cd65811c209fad4235a1711aa MAIN_BASE=4775008f585365e34a493886e63091a6f09c835c
+step2 exit=0

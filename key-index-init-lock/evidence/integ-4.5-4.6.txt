@@ -1,0 +1,34 @@
+abc6f8d fix: 以 FileLock 序列化 KeyIndex 的首次初始化
+ec06c21 docs: 限縮 KeyIndex 初始化鎖註解的診斷措辭
+0e99924 docs: 依審查 r1 更正 abc6f8d 的診斷措辭
+Updating 060cc84..0e99924
+Fast-forward
+Squash commit -- not updating HEAD
+ src/agent_mailroom/identity.py |  54 ++++++++++++---------
+ tests/test_identity.py         | 105 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 138 insertions(+), 21 deletions(-)
+[feat/key-index-init-lock 9706f5b] feat(key-index-init-lock-p1): 以 FileLock 序列化 KeyIndex 首次初始化
+ 2 files changed, 138 insertions(+), 21 deletions(-)
+MERGED_SHA=9706f5bfaadafe8fec6896c964bfe95a42bff545
+OK：受測版本 9706f5bfaadafe8fec6896c964bfe95a42bff545
+........................................................................ [ 12%]
+........................................................................ [ 25%]
+........................................................................ [ 37%]
+........................................................................ [ 50%]
+........................................................................ [ 62%]
+........................................................................ [ 75%]
+........................................................................ [ 87%]
+........................................................................ [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-kil-integ/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+576 passed, 1 warning in 155.63s (0:02:35)
+All checks passed!
+44 files already formatted
+[feat/key-index-init-lock 524924a] chore(verify): key-index-init-lock-p1 整合驗證通過
+To github.com:slam0504/agent-mailroom.git
+   060cc84..524924a  feat/key-index-init-lock -> feat/key-index-init-lock
+exit=0
