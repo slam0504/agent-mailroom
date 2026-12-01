@@ -8,3 +8,4 @@
 - 整合者／4.6：squash `6861b11`，4.6 整合驗證通過（573 passed），`chore(verify)` `5bbc84f` 已推送。
 - 整合者／4.7 步驟 1：`origin/main` 仍是 `0420517`，併入無變化；驗證失敗 1 項 `tests/test_identity.py::test_key_index_record_survives_concurrent_creation_from_separate_processes`（`sqlite3.OperationalError: database is locked`），未建立驗證紀錄、未推送。分支上完整執行 5 次失敗 3 次（含執行者 1 次）；單獨跑 test_identity.py 5 次全過；main 上完整執行 3 次全過。p1 未改 identity 相關程式，因果未定。停止，交使用者決定。
 - 機器未設定 git user.email，本 topic 的 commit 作者是自動推得的 `eason@cengyichengdeMacBook-Pro.local`。
+- 整合者／4.7 診斷：只跑 `test_bat_poc.py`＋`test_identity.py` 各 6 次，分支失敗 2 次、main（`0420517`）也失敗 2 次，都是同一個 identity 並行測試。確認是 main 既有的不穩定測試，與 p1 無關；先前 main 完整執行 3 次全過屬偶然。
