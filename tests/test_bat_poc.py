@@ -132,7 +132,23 @@ def test_fingerprint_mismatch_never_sends_token(client):
 
 @pytest.mark.parametrize(
     "version",
-    ["3.2.10", "3.2.10+build.01", "3.2.11-pre.2", "3.2.11", "3.2.12", "3.2.100", "3.3.0", "4.0.0"],
+    [
+        "3.2.10",
+        "3.2.10+build.01",
+        "3.2.11-pre.2",
+        "3.2.11",
+        "3.2.12",
+        "3.2.100",
+        "3.3.0",
+        "4.0.0",
+        "0.0.1-dev",
+        "3.3.0-dev.2",
+        "0.0.1-dev+build.1",
+        # not dev builds, but above the minimum, so accepted by the normal rule
+        "3.2.11-rc.dev",
+        "3.2.11-devel",
+        "3.2.11-dev1",
+    ],
 )
 def test_supported_version_reports_actual_server_version(client, version):
     peer, probe, observations = client
@@ -162,6 +178,11 @@ def test_supported_version_reports_actual_server_version(client, version):
         "3.2.12-",
         "3.2.12+",
         "3.2.12\n",
+        "3.2.9-rc.dev",
+        "3.2.9-devel",
+        "3.2.9-dev1",
+        "0.0.1-DEV",
+        "0.0.1-dev.01",
     ],
 )
 def test_version_skew_stops_before_profile_or_send(client, version):
@@ -172,6 +193,7 @@ def test_version_skew_stops_before_profile_or_send(client, version):
     assert [f["type"] for f in peer.sent] == ["auth"]
 
 
+@pytest.mark.parametrize("version", ["4.0.0", "0.0.1-dev"])
 @pytest.mark.parametrize(
     "invalid",
     [
@@ -181,9 +203,11 @@ def test_version_skew_stops_before_profile_or_send(client, version):
         {"capabilities": {"profileContext": 2}},
     ],
 )
-def test_newer_version_does_not_bypass_other_auth_checks(client, monkeypatch, invalid):
+def test_newer_or_dev_version_does_not_bypass_other_auth_checks(
+    client, monkeypatch, invalid, version
+):
     peer, probe, _ = client
-    peer.version = "4.0.0"
+    peer.version = version
     receive = probe.receive
 
     def invalid_auth(timeout):
