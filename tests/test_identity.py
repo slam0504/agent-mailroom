@@ -1,11 +1,15 @@
 import os
 import secrets
 import sqlite3
+import subprocess
+import sys
+import threading
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from filelock import Timeout
 
 from agent_mailroom.bridge import validate_url
 from agent_mailroom.identity import IdentityStore, KeyIndex, open_identity, utc_now
@@ -301,3 +305,104 @@ def test_key_index_record_survives_concurrent_creation_from_separate_processes(t
         assert rows[0]["member_name"] == member
     if os.name == "posix":
         assert index.path.stat().st_mode & 0o777 == 0o600
+
+
+_HOLD_LOCK = (
+    "import sys\n"
+    "from filelock import FileLock\n"
+    "with FileLock(sys.argv[1]):\n"
+    "    print('locked', flush=True)\n"
+    "    sys.stdin.read()\n"
+)
+
+
+@pytest.fixture
+def hold_init_lock(tmp_path):
+    # The lock is held by a separate process, like another bridge, so mutual exclusion
+    # does not depend on filelock's per-process (thread-local/singleton) behaviour.
+    directory = tmp_path / "sessions"
+    directory.mkdir()
+    lock_path = directory / "key_index.sqlite3.lock"
+    holder = subprocess.Popen(
+        [sys.executable, "-c", _HOLD_LOCK, str(lock_path)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert holder.stdout.readline().strip() == "locked"
+
+        def release():
+            holder.stdin.close()
+            holder.wait(timeout=10)
+
+        yield directory, release
+    finally:
+        if holder.poll() is None:
+            holder.kill()
+            holder.wait()
+        holder.stdin.close()
+        holder.stdout.close()
+
+
+def _record_one(index: KeyIndex, member: str = "claude") -> None:
+    index.record(
+        room_id="room_lock",
+        member_name=member,
+        runtime="claude",
+        profile_id="default",
+        terminal_id="term-lock",
+        session_key="session_" + "c" * 32,
+    )
+
+
+def _lookup_lock_row(index: KeyIndex):
+    return index.lookup(runtime="claude", profile_id="default", terminal_id="term-lock")
+
+
+def test_key_index_record_waits_for_init_lock_then_completes(hold_init_lock):
+    directory, release = hold_init_lock
+    index = KeyIndex(directory)
+    errors: list[BaseException] = []
+
+    def run():
+        try:
+            _record_one(index)
+        except BaseException as exc:  # noqa: BLE001 - surfaced by the assertion below
+            errors.append(exc)
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    worker.join(timeout=1)
+    assert worker.is_alive(), "record() must wait while another holder owns the init lock"
+    assert not index.path.exists()
+
+    release()
+    worker.join(timeout=index._INIT_LOCK_TIMEOUT)
+    assert not worker.is_alive()
+    assert errors == []
+    assert len(_lookup_lock_row(index)) == 1
+
+
+def test_key_index_record_times_out_on_held_init_lock_then_recovers(hold_init_lock, monkeypatch):
+    directory, release = hold_init_lock
+    monkeypatch.setattr(KeyIndex, "_INIT_LOCK_TIMEOUT", 0.3)
+    index = KeyIndex(directory)
+
+    with pytest.raises(Timeout):
+        _record_one(index)
+    assert not index.path.exists()
+    assert _lookup_lock_row(index) == []
+
+    release()
+    _record_one(index)
+    assert len(_lookup_lock_row(index)) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+def test_key_index_init_lock_file_is_private(tmp_path):
+    index = KeyIndex(tmp_path / "sessions")
+    _record_one(index)
+    lock_path = index.directory / "key_index.sqlite3.lock"
+    assert lock_path.is_file()
+    assert lock_path.stat().st_mode & 0o777 == 0o600
