@@ -69,6 +69,9 @@ class KeyIndex:
     (or returns an empty result) while the file does not yet exist.
     """
 
+    # Seconds to wait for the init lock; a class attribute so tests can shorten it.
+    _INIT_LOCK_TIMEOUT = 5
+
     def __init__(self, directory: Path):
         self.directory = directory.expanduser().resolve()
         self.path = self.directory / "key_index.sqlite3"
@@ -80,28 +83,37 @@ class KeyIndex:
         # CREATE TABLE IF NOT EXISTS, makes every record() self-healing instead of
         # permanently broken.
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if not self.path.exists():
-            # Not O_EXCL: multiple bridge processes may race to create this file; losing the
-            # race just means opening the file the winner created, which is fine.
-            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600)
-            os.close(fd)
-        with self._connect() as conn:
-            # WAL is a persistent file-level setting; setting it on every call is harmless.
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS key_index (
-                    room_id TEXT NOT NULL,
-                    member_name TEXT NOT NULL,
-                    runtime TEXT NOT NULL,
-                    profile_id TEXT NOT NULL,
-                    terminal_id TEXT NOT NULL,
-                    session_key TEXT NOT NULL,
-                    last_used_at TEXT NOT NULL,
-                    PRIMARY KEY (room_id, member_name)
+        # Serialize creation, the WAL switch and the schema statement across processes.
+        # In this project's concurrency test, concurrent first-time PRAGMA
+        # journal_mode=WAL raised "database is locked" without waiting out the
+        # connection timeout; SQLite does not guarantee its busy handler runs for every
+        # lock conflict, and WAL mode can still return busy errors. On timeout this
+        # raises filelock.Timeout (an OSError); it is neither swallowed nor retried here.
+        lock = FileLock(str(self.path) + ".lock", timeout=self._INIT_LOCK_TIMEOUT, mode=0o600)
+        with lock:
+            if not self.path.exists():
+                # Not O_EXCL: the lock already serializes creators; this only has to
+                # create the file with private permissions if it is missing.
+                fd = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600)
+                os.close(fd)
+            with self._connect() as conn:
+                # WAL is a persistent file-level setting; setting it on every call is
+                # harmless.
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS key_index (
+                        room_id TEXT NOT NULL,
+                        member_name TEXT NOT NULL,
+                        runtime TEXT NOT NULL,
+                        profile_id TEXT NOT NULL,
+                        terminal_id TEXT NOT NULL,
+                        session_key TEXT NOT NULL,
+                        last_used_at TEXT NOT NULL,
+                        PRIMARY KEY (room_id, member_name)
+                    )
+                    """
                 )
-                """
-            )
 
     @contextmanager
     def _connect(self):
