@@ -19,7 +19,7 @@ CLAUDE_PRESETS = {"claude-code", "claude-code-worktree"}
 
 
 def supported_bat_version(value):
-    """Compare a valid SemVer against the minimum stable release."""
+    """Accept dev builds, else compare a valid SemVer against the minimum stable release."""
     if not isinstance(value, str):
         return False
     match = re.fullmatch(
@@ -35,6 +35,8 @@ def supported_bat_version(value):
         part.isdigit() and len(part) > 1 and part.startswith("0") for part in prerelease.split(".")
     ):
         return False
+    if prerelease and prerelease.split(".")[0] == "dev":
+        return True
     try:
         version = tuple(int(match[i]) for i in (1, 2, 3))
     except ValueError:
@@ -219,7 +221,8 @@ class BatProbe:
             or result.get("capabilities", {}).get("profileContext") != 1
         ):
             raise ProbeError(
-                "This probe requires BAT >= 3.2.10, successful authentication, "
+                "This probe requires BAT >= 3.2.10 (dev builds, whose SemVer prerelease "
+                "starts with 'dev', skip the version check), successful authentication, "
                 "protocol v2, compression none and profileContext 1."
             )
         self.output("connected", serverVersion=result["serverVersion"], protocol=PROTOCOL)
