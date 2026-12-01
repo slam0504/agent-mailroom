@@ -15,3 +15,11 @@
 - 作者設定：全域已設 `eason_tseng`；先前 commit 作者保持原樣，不改寫歷史。
 - 整合者／4.7 步驟 3：使用者核准後，在同一次指令中重做步驟 2（另核對整合分支頂端仍為 `3a21a00`），再以 `--no-ff` 合併並推送 main。合併 commit `4775008`，父提交 `0420517`、`3a21a00`，讀回 `origin/main` 相符。分支清理與真實 dev BAT 連線驗收不在本次核准範圍。
 - 措辭更正：依審查意見，第 11 行「與 p1 無關」改為「main 亦可重現，本次未修改 identity 程式，原因待查」。
+
+## 2026-12-02 key-index-init-lock
+- 整合者／4.1、4.3：`../agent-mailroom-integ` 與 `../agent-mailroom-p1` 仍被 dev-bat-version 佔用（4.8 清理未核准），本 topic 改用 `../agent-mailroom-kil-integ` 與 `../agent-mailroom-kil-p1`。主 checkout 維持 `main`（日常服務使用中）。
+- 整合者／4.1：`git worktree add -b feat/key-index-init-lock ... origin/main` 會自動把 upstream 設成 `origin/main`；隨後已 `--unset-upstream`，推送時改用 `-u origin feat/key-index-init-lock`。
+- 環境準備（8.1）：p1 worktree `uv sync` 約 0.75 秒（有 uv cache）。完整 pytest 約 156 秒，超過 Bash 工具預設 120 秒逾時，執行者改背景執行。
+- 整合者／4.4：p1 首版註解與 commit 訊息措辭超出證據（使用者核定需限縮）；註解由原執行者以 SendMessage 小修正（ec06c21），commit 訊息由 r1 審查指出、新 subagent 以空 commit 更正（0e99924）。
+- 審查者／4.4：r1 在唯讀沙箱下 pytest 因無暫存目錄中止，改跑 ruff、AST 比對；r2 here-document 被沙箱擋下，改用 `python3 -B -c`。git 回報無法建立 `/tmp/xcrun_db-*` 快取，不影響核對。全量測試由 4.6 補上。
+- 審查者／4.4：反向驗證（移除鎖時新測試失敗）只有執行者描述，沒有獨立保存輸出；200 輪輸出未記錄 SHA，版本歸屬依交接紀錄。

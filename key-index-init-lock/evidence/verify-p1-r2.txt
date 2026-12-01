@@ -1,0 +1,14 @@
+All checks passed!
+EXIT ruff-check=0
+44 files already formatted
+EXIT ruff-format=0
+........................                                                 [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-kil-p1/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+24 passed, 1 warning in 2.89s
+EXIT pytest-identity=0
+SHA=ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf（commit 後，受測內容與此 commit 的檔案相同）

@@ -1,0 +1,1131 @@
+Reading additional input from stdin...
+OpenAI Codex v0.169.0
+--------
+workdir: /Users/eason/playground/project/agent-mailroom-kil-p1
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2326f-0ded-7901-9339-7c26baf39e2b
+--------
+user
+使用 $git-branch-workflow 擔任審查者。審查 key-index-init-lock-p1 第 2 輪：基準 SHA 060cc84d8cd00ed0e7ff50448936ef107b1e31b1，受審 SHA 0e99924817bc0f7339f2d6580e8f2216be6a17bf，交接紀錄 /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/handoff-p1.md。上一輪審查紀錄 /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/review-p1-r1.md（受審 ec06c219…，需修正兩項）。請確認 r1 兩項是否已處理，並確認 ec06c219..0e999248 沒有任何檔案變更（因此 r1 對程式與測試的核對結果可沿用）。依草案 4.4 審查；最後的回覆就是完整審查紀錄（基準 SHA、受審 SHA、審查結論與問題清單、驗證結果、未驗證項目、試跑觀察），最後一行寫「審查結論：通過」或「審查結論：需修正」。
+codex
+我會依 `git-branch-workflow` 的審查者規範，核對上一輪兩項問題、這輪交接內容與兩個受審 commit 的檔案差異，再依草案 4.4 回覆完整審查紀錄。
+exec
+/bin/zsh -lc "pwd; rg -n 'key-index-init-lock|agent-mailroom|git-branch-workflow' /Users/eason/.codex/memories/MEMORY.md" in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+/Users/eason/playground/project/agent-mailroom-kil-p1
+247:- `agent-mailroom/src/agent_mailroom/notifications.py:277-345`：resting 與 Codex 等待使用者回答／核准時會延後；Claude 一般長回合或等待回答時接受並排隊。驗收須分開判斷 `notifications.state`／`queued` 的接受排隊，與對話紀錄所示實際開始處理時間。 [Task 2]
+251:- `agent-mailroom/src/agent_mailroom/prompt.py` 將 `notification_key` 放進通知提示；完整對話／執行環境證據可能含有效憑證，不應以 755 目錄、644 檔案公開原始證據。先保護原始證據，另產生遮蔽憑證的審查副本，並限制可讀帳號。 [Task 2]
+539:- 本輪僅核定下一階段交付：盤點 BAT/agent-mailroom 已完成、缺實作、缺整合驗證；提出保護個人資料且可執行的測試環境方案，若修改隔離驗收條件須揭露差異及風險；擬定含命令、通過條件與回復方式的最小實機驗收清單。後續具體執行範圍仍須另審。 [Task 1]
+
+exec
+/bin/zsh -lc "cat /Users/eason/playground/workflow/git-branch-workflow/skill/SKILL.md; rg -n '"'^## |''^### |4'"\\.4|共同規則' /Users/eason/playground/workflow/git-branch-workflow/git-branch-workflow-draft.md; rg --files -g AGENTS.md -g CLAUDE.md -g package.json -g pyproject.toml -g Makefile ." in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+---
+name: git-branch-workflow
+description: >
+  在 git repo 修改追蹤中的檔案時使用（功能開發、bug 修正、重構；不論使用者有沒有提到 commit），或使用者提到階段分支、
+  整合分支、worktree 平行開發、Reviewed-SHA、chore(verify)、交接紀錄時使用。依「Git 分支與 commit
+  工作流草案」執行：Claude 主 session 擔任整合者並負責所有 git 寫入，階段實作交給 subagent，
+  審查交給 Codex（唯讀）。Claude Code 用 /git-branch-workflow；Codex 用 $git-branch-workflow。
+---
+
+# git-branch-workflow
+
+## 0. 規範來源
+
+- 唯一依據是草案：`/Users/eason/playground/workflow/git-branch-workflow/git-branch-workflow-draft.md`。
+  本 skill 只補充 AI agent 執行草案時的分工與注意事項，不複製草案的指令；指令一律回草案對應小節讀取當下版本。
+- 先讀草案第 3 節（角色）與第 4 節開頭「指令區塊的共同規則」，再依角色讀需要的小節，不必一次讀完整份。
+- 交接紀錄模板：同目錄的 `trial-templates.md` 模板 A。
+- 本 skill 與草案衝突時以草案為準，並記入試跑紀錄（第 7 節）。
+
+## 1. 適用範圍與角色
+
+- 適用：在 git repo 修改追蹤中的檔案（功能開發、bug 修正、重構），不論使用者有沒有提到 commit；成果一律經整合分支、審查後才進 `main`。只讀的問答、調查、審查不需要開整合分支。
+- 不適用：使用者明確要求直接修改、不走流程時。
+- 專案自己的 CLAUDE.md／AGENTS.md 另有 git 流程規範時，以專案為準，不套用本 skill。
+- 角色由執行環境決定，不需要使用者指定：
+
+| 執行環境 | 角色 | 負責 | 不可做 | 要讀的草案小節 |
+|---|---|---|---|---|
+| Claude 主 session | 整合者 | 4.1 規劃、4.2 共用契約與 base tag、派工給階段執行者、送審、4.5 依序合併、4.6 整合驗證、4.7 合併回 `main`、4.8 清理、紀錄分支的 commit 與推送 | 自己在階段 worktree 開發 | 4.1、4.2、4.5–4.8、5.2、5.3 |
+| Claude subagent（被派到某個階段） | 階段執行者 | 4.3 建立 worktree、開發、commit 與推送、4.4 依審查修正、寫交接紀錄檔 | 切換到 `feat/<topic>` 或 `main`；rebase、force push；合併、建立 `chore(verify)`、刪除分支；commit 紀錄分支 | 4.3、4.4、5.1、第 6 節 |
+| Codex | 審查者 | 依 4.4 審查受審 SHA，回覆完整審查紀錄 | 任何 git 寫入；修改 repo 檔案 | 4.4 |
+
+使用者在對話中明確指定其他分工時，依使用者指示。
+
+## 2. 整合者開工
+
+1. `git fetch origin`、`git branch --show-current`、`git worktree list`，並讀紀錄分支（第 3 節）裡進行中 topic 的交接與審查紀錄。
+2. 有進行中的 topic 就從紀錄接續；沒有就從 4.1 開始。先向使用者說明目前狀態與下一步再動手。
+3. 專案設定盡量自己查，查不到才問：
+   - 遠端：`origin`。repo 沒有遠端就停止並問使用者。
+   - `<驗證指令>`：從專案 CLAUDE.md／AGENTS.md、`package.json` scripts、Makefile、CI 設定推得，寫進規劃書。
+   - 預設不走 MR（4.5、4.7 在本機合併，4.9 不適用）；使用者要求走 MR 時才依 4.9。
+4. 需求只需要一個階段時，就規劃成單一階段 `p1`，流程不省略。
+5. 對外且不易撤回的動作先問使用者：4.7 步驟 3（合併並推送 `main`）、4.8 刪除遠端分支。推送 `feat/*` 分支、tag 與紀錄分支不必每次確認。
+
+## 3. 紀錄存放（預設）
+
+交接紀錄、審查紀錄、試跑紀錄放在獨立的紀錄分支 `workflow-records`，不放在階段分支：寫在階段分支會改變受審 SHA，每次更新紀錄都要重新審查。
+
+- worktree：`../<repo>-records`（`<repo>` 是主 checkout 的目錄名稱）
+- 檔案：`<topic>/handoff-p<N>.md`、`<topic>/review-p<N>-r<M>.md`、`trial-log.md`
+- 建立（整合者，只做一次；遠端已有就沿用）：
+  ```bash
+  git fetch origin
+  if git show-ref --verify --quiet refs/remotes/origin/workflow-records; then
+    git worktree add ../<repo>-records workflow-records
+  else
+    git worktree add --orphan -b workflow-records ../<repo>-records
+  fi
+  ```
+- 只有整合者在紀錄 worktree commit 與推送（`git push -u origin workflow-records`）。subagent 與 Codex 只寫檔或回覆內容，避免多方同時操作同一個 worktree。
+- 紀錄分支不合併進 `main`，4.8 也不刪除它。
+
+## 4. 派工給階段執行者（subagent）
+
+每個階段派一個 subagent；互不影響的階段可以平行派出。prompt 要自包含：
+
+- 要先載入 `git-branch-workflow` skill，角色是 `<topic>-p<N>` 的階段執行者
+- 規劃書中這個階段的範圍、完成條件、允許開始條件
+- 分支名稱、base tag、worktree 路徑（`../<repo>-p<N>`）、`<驗證指令>`
+- 交接紀錄檔的絕對路徑（在紀錄 worktree）
+- 完成條件：commit 符合 5.1、已推送、驗證指令通過、交接紀錄已寫；回報分支頂端 SHA
+
+審查要求修正時，派新的 subagent，附上審查紀錄的路徑。
+
+## 5. 送審（整合者呼叫 Codex）
+
+階段執行者回報後，整合者取得基準 SHA（`git rev-parse origin/feat/<topic>`）與受審 SHA（遠端階段分支頂端），執行（Bash timeout 設 600000，或放背景執行）：
+
+```bash
+codex exec -C <階段 worktree> -s read-only \
+  -o <紀錄 worktree>/<topic>/review-p<N>-r<M>.md \
+  "使用 \$git-branch-workflow 擔任審查者。審查 <topic>-p<N> 第 <M> 輪：基準 SHA <基準 SHA>，受審 SHA <受審 SHA>，交接紀錄 <交接紀錄路徑>。依草案 4.4 審查；最後的回覆就是完整審查紀錄（基準 SHA、受審 SHA、審查結論與問題清單、驗證結果、未驗證項目、試跑觀察），最後一行寫「審查結論：通過」或「審查結論：需修正」。"
+```
+
+- `-s read-only` 讓 Codex 無法寫入任何檔案；審查紀錄由 `-o` 寫出最後的回覆。
+- 用 `tail -n 1` 讀結論行判定結果：
+  - 需修正：依第 4 節派新的 subagent 修正，再送下一輪（`<M>` 加 1）。
+  - 通過：commit 並推送紀錄分支，以這份紀錄的受審 SHA 作為 4.5 的 `Reviewed-SHA`。
+  - 檔案不存在、沒有結論行，或紀錄中的受審 SHA 與送審時不同：停止並回報，不要自行判定通過。
+- Codex 審查者：只讀，不執行任何 git 寫入；需要跑測試但被唯讀限制擋下時，列為未驗證項目並說明原因。
+
+## 6. agent 執行草案指令區塊時的調整
+
+草案的指令區塊以「同一個互動終端機」為前提。agent 的 shell 工具與互動終端機不同，只允許做下列調整，其他部分照草案原樣執行：
+
+1. **shell 變數不會跨工具呼叫保留**：Claude Code 的 Bash 工具與 Codex 每次呼叫都是新的 shell，`MERGED_SHA`、`VERIFY_SHA`、`FINAL`、`MAIN_BASE`、`REVIEWED` 等變數在下一次呼叫會消失。草案要求在同一個終端機依序執行的區塊（例如 4.5 步驟 2 接 4.6、4.7 步驟 1a 接 1b、4.7 步驟 2 接步驟 3），要放在**同一次**指令呼叫裡執行，可以先寫成暫存腳本再用 `bash <腳本>` 執行。不要另外加 `set -e` 或改寫 `&&` 串接。
+   - 變數消失時核對會失敗而停止，不會誤合併。**不可**為了讓核對通過而手動把 SHA 填回變數，那等於跳過核對。
+2. **不能開互動編輯器**：4.5 的 `git commit` 會開編輯器。先依 5.2 格式把訊息寫進檔案，把該處的 `git commit` 換成 `git commit -F <訊息檔>`。訊息檔要放在 worktree 以外，放在 worktree 內會讓 `git status --porcelain` 核對失敗；改放在該 worktree 的 git 目錄（例如 `"$(git rev-parse --git-dir)/wf-commit-msg.txt"`），commit 完刪除。不要放 `$TMPDIR` 或 `/tmp`，重開機會被清空。
+3. **佔位符全部換成實際值**：`<topic>`、`<slug>`、`<repo>`、`<驗證指令>`、`<票號>` 等換完才執行，不可留下角括號。沒有票號時 `Refs` 寫規劃書 tag（例如 `<topic>-plan-v1`）。`<Reviewed-SHA>` 必須取自審查紀錄，**不可**用 `git rev-parse` 現取遠端頂端代替，否則 4.5 的核對就失去意義。
+4. **核對失敗就停止**：任何 `test` 核對失敗或整段回傳非 0，停止並回報失敗的是哪一項、相關 SHA 是什麼。不改寫指令、不拿掉核對、不加 `--force`、不手動補建驗證紀錄；依草案該節列出的處理方式處理，草案沒寫到的情況問使用者。
+5. 認為草案指令的順序或旗標需要調整時，不要自行修改，記入試跑紀錄，由人決定是否修訂草案。
+
+## 7. 交接與試跑紀錄
+
+- 階段執行者結束前依模板 A 寫交接紀錄（填最新 SHA）；整合者在 session 結束前 commit 並推送紀錄分支，確保換環境後能接續。
+- 流程已正式採用，仍持續觀察。遇到下列情況時，在紀錄分支的 `trial-log.md` 追加一筆（日期、角色、草案小節、發生什麼事、怎麼處理）；subagent 與 Codex 改為在回報或審查紀錄中寫出，由整合者轉記：
+  - 草案指令照抄無法執行，或第 6 節的調整不夠用
+  - 核對擋下（不論是否預期中）
+  - 草案沒寫到、必須問使用者才能繼續的情況
+  - 每個 worktree 的環境準備時間（草案 8.1）
+  - 流程明顯不合實際使用情境的地方
+8:## 1. 目標
+14:## 2. 核心原則
+23:### 為什麼歷程要寫在 commit，不能只放在 MR
+30:### 歷程保存的承諾範圍
+36:## 3. 分支結構與角色
+56:## 4. 流程
+58:**指令區塊的共同規則**（4.5–4.9）：
+63:### 4.1 規劃
+86:### 4.2 共用契約與共同起點
+99:### 4.3 階段開發
+120:  不用 rebase。階段分支最後會被 squash，merge commit 不會留到整合分支，也不需要 force push。同步後依 4.4 重新確認受影響部分。
+126:### 4.4 審查與修正
+147:### 4.5 階段合併（squash）
+170:  - 遠端頂端不等於受審 SHA：停止，回到 4.4 審查新版本，取得新的 `Reviewed-SHA` 後再重來。
+177:  `merge --squash` 不會建立 `MERGE_HEAD`，所以不能用 `git merge --abort` 取消（已實測：會出現「沒有要終止的合併」）。還原後交回階段執行者：依 4.3 把整合分支 merge 進階段分支並解決衝突 → 依 4.4 重新審查、取得新的 `Reviewed-SHA` → 重新執行 4.5。
+183:### 4.6 整合驗證
+218:### 4.7 合併回 main
+282:### 4.8 清理與分支生命週期
+313:### 4.9 走 MR 時的平台操作：GitLab 與 GitHub
+317:**共同規則**（兩個平台都適用）：
+379:- 合併前讀回的條件見共同規則。`merge_when_pipeline_succeeds` 為 true 表示已有人設定自動合併（官方 API 文件），先在 MR 上取消再重跑。merge train 屬於 merge queue 類機制，本版不支援（GitLab 需要 Premium 以上）。
+388:- 4.5（代價）：merge method 是專案層級設定，階段 MR 也受同樣限制。每合併一個階段並推送驗證紀錄後，其他階段都要先依 4.3 併入整合分支，SHA 改變後依 4.4 重新確認並取得新的 `Reviewed-SHA`，才能合併。
+430:## 5. Commit message 規範
+432:### 5.1 一般 commit（階段分支內）
+447:### 5.2 階段 squash commit（整合分支上）
+466:### 5.3 驗證紀錄 commit（整合分支上）
+481:### 5.4 trailer 查詢
+490:## 6. 交接紀錄
+509:## 7. 已知劣勢與風險
+520:## 8. 待驗證假設與試跑驗收
+522:### 8.1 待驗證假設
+536:### 8.2 試跑驗收：換環境接手演練
+546:## 9. 待決事項
+548:### 9.1 本次討論結果（已採用，可再提意見）
+553:4. **核對不通過就停止**：4.5 的受審 SHA、4.6／4.7 的受測版本與驗證結果、4.7 的 `Main-Base`、4.8 的階段分支頂端，都用指令核對並以 `&&` 串接，跨區塊的前提以 shell 變數傳遞；核對不通過時後續指令不會執行（見第 4 節開頭的共同規則）。4.8 的刪除另以 `--force-with-lease` 與 `update-ref -d` 在刪除當下再次確認。
+557:### 9.2 仍待決定
+568:## 10. 修訂紀錄
+573:| v0.2 | 2026-11-24 | 依 Codex 審查修訂：①修正階段分支起點（v0.1 從規劃 tag 建立，會漏掉 4.2 的契約），新增 `<topic>-base-v<N>` 共同起點與相依階段起點規則；②新增整合者角色與固定整合 worktree，階段合併依序進行；③4.1 階段規劃新增前置階段、共用檔案負責者、允許開始條件；④4.4 審查紀錄綁定基準 SHA 與受審 SHA，新增重驗規則；⑤4.6 整合驗證失敗時停止後續合併；⑥4.7 合併前先併入最新 `main` 並驗證；⑦第 2 節明訂歷程保存的承諾範圍；⑧4.8 修正 `branch -d` 敘述（有 upstream 時檢查的是上游分支，成功不代表已整合），新增階段分支結束使用的規定；⑨Phase 查詢補上 `$` 結尾；⑩4.5 區分本機 squash 與 GitLab merge method 的結果；⑪第 6 節要求交接紀錄放在跨環境取得得到的位置，並固定欄位；⑫第 8 節依 GitLab 文件改寫保留假設，新增換環境接手演練；⑬trailer `Reviewed` 改為 `Review`，指向審查紀錄連結 |
+574:| v0.3 | 2026-11-24 | ①第 2 節新增「為什麼歷程要寫在 commit，不能只放在 MR」：MR 內容存在平台資料庫，clone、mirror、換平台時不會跟著 repo 走；②長期保存的依據改為以階段 squash commit 內容為準，MR 與外部紀錄只當補充；③4.4 改為審查與驗證結論必須寫進 squash commit；④5.2 新增「驗證」一行（不可省略）與 `Reviewed-SHA` trailer，`Review` 連結標明只當補充 |
+577:| v0.6 | 2026-11-24 | 依 Codex 第三輪審查修訂：①第 4 節開頭新增指令區塊共同規則（`&&` 串接、跨區塊以先 `unset` 的 shell 變數傳遞前提、`<驗證指令>` 直接串在記錄指令前）；②4.6、4.7 步驟改為驗證失敗或前一步失敗時不會建立驗證紀錄，4.7 併入 main 改用 `--no-edit`；③4.8 核對與刪除合為同一段指令，遠端以 `--force-with-lease=<ref>:<Reviewed-SHA>` 條件式刪除、本機以 `update-ref -d <ref> <Reviewed-SHA>` 條件式刪除，處理核對後才推上新 commit 的時間差（皆已實測）；④9.1 第 4 點同步更新；⑤4.7 步驟 3 補上 `git merge --ff-only "$MAIN_BASE"`：v0.5 要求本機 `main` 等於驗證基準，卻沒有把落後的本機 `main` 更新到基準的步驟，正常流程也會被擋下（由模擬腳本發現）；⑥模擬腳本改為 `sim-v0.6.sh`（49 項全部通過；6 個變異測試中 5 個被抓到，未被抓到的是拿掉 `--only`，說明見 4.6），修正測試失敗未被處理、部分斷言失敗不計數、情境準備失敗未停止等問題，並新增對應情境；`sim-v0.5.sh` 保留為紀錄，其結果不再作為驗收依據 |
+579:| v0.7 | 2026-11-24 | ①新增 4.9：走 MR 時 GitLab 與 GitHub 分別怎麼設定與合併，共同規則為 SHA 條件式合併（GitLab `glab mr merge --sha`、GitHub `gh pr merge --match-head-commit`）、用指令指定 squash 訊息、合併時不刪來源分支，並新增合併後的同步核對指令；②4.5、4.7 原本「按下合併前人工確認 SHA」改為指向 4.9；③第 7 節第 7、8 點與 8.1 補上兩個平台的差異，8.1 新增 SHA 條件式合併、GitHub 自動附加 trailer、merge queue 三項待驗證假設；④開頭新增用語說明（MR 泛指兩個平台）；⑤`sim-v0.6.sh` 新增 S15–S17（GitHub 式 squash、GitLab 式 squash 加 merge commit、平台預設訊息沒有 trailer），60 項全部通過；拿掉同步核對最後一項的變異會被 S17 抓到。平台本身的合併行為依官方文件與 `gh` 2.100.0 說明撰寫，未在實際平台執行；⑥第 4 節開頭共同規則的適用範圍改為 4.5–4.9；⑦v0.6.1 保留為 `git-branch-workflow-draft-v0.6.1.md` |
+580:| v0.8 | 2026-11-24 | 依第四輪審查修訂：①4.9 共同規則改為「合併前讀回、明確指定選項、合併後讀回」：GitLab 改用 `glab api` 呼叫合併 API，明確送出 `squash`、`should_remove_source_branch=false`、`auto_merge=false`（`glab mr merge` 只在選項為 true 時送出欄位，且 `--auto-merge` 預設為 true），合併前擋下 `force_remove_source_branch`；GitHub 合併前讀回 `delete_branch_on_merge` 與 PR 頂端；兩者合併後都要讀回已合併狀態並取得 `PLATFORM_SHA`，排隊中不算完成；②新增 `MERGED_SHA`：4.5 本機合併或 4.9 同步核對通過才設定，4.6 步驟 1 要求 HEAD 等於它，同步核對失敗後接著執行 4.6 也不會建立紀錄；同步核對另以 `ls-remote` 確認遠端階段分支仍在；③新增 4.7 走 MR 後的核對（merge commit 的兩個父節點分別是 `MAIN_BASE` 與 `FINAL`）；④GitLab 時間差改寫為「目前選定的 Merge commit 不會阻止」，列出 semi-linear（Free 可用，需關閉 automatic rebase，代價是同步與重新審查成本）與 merge train，是否採用列入 9.2 第 5 點；第 7 節第 8 點與 8.1 同步修正，8.1 新增平台指令運作方式一項；⑤`sim-v0.6.sh` 新增 S18–S21 並擴充 S17，68 項全部通過；變異測試：拿掉 4.6 的 `MERGED_SHA` 核對、拿掉同步核對的 `ls-remote` 都會被抓到。平台 API／CLI 呼叫仍未在實際平台執行；⑥v0.7 保留為 `git-branch-workflow-draft-v0.7.md` |
+./pyproject.toml
+
+exec
+/bin/zsh -lc 'for p in /Users/AGENTS.md /Users/eason/AGENTS.md /Users/eason/playground/AGENTS.md /Users/eason/playground/project/AGENTS.md /Users/eason/playground/project/agent-mailroom-kil-p1/AGENTS.md; do if [ -f "$p" ]; then cat "$p"; fi; done; rg --files /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock' in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/review-p1-r2.md
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/verify-p1.txt
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/codex-r2.log
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/codex-r1.log
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-base.txt
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro200.py
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/verify-p1-r2.txt
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/test-identity-p1.txt
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-fix.txt
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/review-p1-r1.md
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/handoff-p1.md
+
+exec
+/bin/zsh -lc "sed -n '36,63p' /Users/eason/playground/workflow/git-branch-workflow/git-branch-workflow-draft.md; sed -n '126,146p' /Users/eason/playground/workflow/git-branch-workflow/git-branch-workflow-draft.md; sed -n '430,447p' /Users/eason/playground/workflow/git-branch-workflow/git-branch-workflow-draft.md; cat /Users/eason/.codex/docs/memories/approved/taiwan-wording-vocabulary.md" in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+## 3. 分支結構與角色
+
+```
+main
+ └─ feat/<topic>                     整合分支：規劃書、共用契約、各階段 squash commit 與驗證 commit
+     ├─ feat/<topic>-p1-<slug>       階段分支（worktree A）
+     ├─ feat/<topic>-p2-<slug>       階段分支（worktree B）
+     │   └─ fix/<topic>-p2-r1        審查修正分支（必要時才開）
+     └─ feat/<topic>-p3-<slug>       相依階段，前置階段整合並驗證後才建立
+```
+
+命名用連字號 `-` 而不是斜線 `/` 分隔階段：git 不允許 `feat/X` 和 `feat/X/p1` 兩個分支同時存在（已實測：`cannot lock ref ... 已存在`）。
+
+| 角色 | 工作位置 | 職責 |
+|---|---|---|
+| 整合者（一個人或一個 session） | 固定的整合 worktree，只有這裡 checkout `feat/<topic>` | 建立共同起點、核對 SHA 並依序合併階段、執行整合驗證與記錄、合併回 `main` |
+| 階段執行者 | 各自的階段 worktree | 開發、提交審查、維護交接紀錄；**不在**階段 worktree 切換到整合分支 |
+
+同一個分支不能同時在兩個 worktree checkout，所以整合操作必須集中在整合 worktree 進行。
+
+## 4. 流程
+
+**指令區塊的共同規則**（4.5–4.9）：
+- 核對與動作以 `&&` 串接，任一核對不通過，後面的動作不會執行。不用 `|| echo` 這類只印提示的寫法，因為整段仍會回傳成功。
+- 跨區塊的前提以 shell 變數傳遞：區塊開頭先 `unset`，只有核對通過才會設定變數；前一個區塊失敗時變數是空的，下一個區塊的核對就會失敗。所以同一節的區塊要在同一個終端機依序執行。
+- `<驗證指令>` 換成專案的完整驗證（test / lint / build / typecheck），並且直接串在記錄驗證結果的指令前面：驗證失敗就不會留下「驗證通過」的紀錄。
+
+### 4.1 規劃
+### 4.4 審查與修正
+
+**為什麼**：只寫審查輪次無法知道審查者看的是哪個版本、哪些問題已處理；審查結論必須綁定確切版本，之後的變更才知道要重驗什麼。
+
+**怎麼做**：
+1. 審查紀錄寫在 MR 或其他持久位置，至少包含：
+
+   | 欄位 | 內容 |
+   |---|---|
+   | 基準 SHA | 審查當下目標分支（`feat/<topic>`）的 SHA |
+   | 受審 SHA | 被審查的階段分支 SHA |
+   | 審查結論 | 通過／需修正，及問題清單 |
+   | 驗證結果 | 跑了哪些 test / lint / build，結果如何 |
+   | 未驗證項目 | 沒跑或無法在本機驗證的項目，及原因 |
+
+   完整紀錄可以放在 MR；但合併前的審查與驗證結論和受審 SHA 必須寫進階段 squash commit（5.2），MR 連結只當補充。commit 不貼完整測試輸出。
+2. 修正方式：
+   - 小修正：直接在階段分支 commit，subject 標明對應的審查輪次，例如 `fix: 依審查 r1 修正分頁邊界`。
+   - 審查期間原分支需要凍結，或修正範圍大到需要獨立審查時，才開 `fix/<topic>-p<N>-r<M>`，驗證後合併回**階段分支**，不直接進整合分支。
+3. 重驗規則：審查後只要有新增修正、同步整合分支或解決衝突，都要重新確認受影響部分，並在審查紀錄補上新的受審 SHA。**最後一次審查的受審 SHA 必須等於準備合併的 SHA**，才能進入 4.5。
+
+## 5. Commit message 規範
+
+### 5.1 一般 commit（階段分支內）
+
+```
+<type>: <subject>
+
+<1–2 行：為什麼做這件事>
+
+Refs: <票號>
+Phase: <topic>-p<N>
+```
+- `type` 沿用 conventional commit：`feat` / `fix` / `refactor` / `test` / `docs` / `chore`。
+- body 只寫意圖，不列檔案清單（看 diff 就知道）。
+- 交接內容（下一步、未完成事項）不寫進 commit，寫進交接紀錄（第 6 節）。
+- trailer 必須連在一起放在訊息最後一段，中間不能有空行。
+
+### 5.2 階段 squash commit（整合分支上）
+---
+status: approved
+scope: global
+applies_to: both
+confidence: verified
+verified_on: 2026-08-19
+source: distill(v1)+ 2026-08-19 session 草稿經 owner 人工審核修訂(v2)
+reviewed_by: slam0504
+supersedes: 本檔 v1(2026-07-20,commit 歷史可查)
+---
+
+# 台灣慣用語詞條表與校對工作流
+
+書面中文(報告、文件、commit message、MR / PR 描述、對話輸出)遵循台灣書面語。
+v2(2026-08-19,owner 審核):新增「代理人速記」分類與構詞模式、整理 a7baf5a 對照範例、
+校對工作流改兩段式;v1 內容(對岸用語詞表、語感避免類)全數保留於後,並補回
+v1 曾核可但正式來源漏收的「播種 → seed」條目。
+
+## 詞表:代理人速記 → 自然中文(2026-08-19 新增)
+
+模型在長對話中自我增強出的內部速記。一對一長期對話裡讀者或許能根據前後文理解,
+但團隊文件的每位新讀者都得重新理解,必須避免。
+修法多半是「展開成完整句子」,不是逐詞替換——同一速記在不同語境展開成不同句子,
+機械代換會產出同樣不自然的重複套語。
+
+### 一律改寫(生造中文速記,內外都不用)
+
+| 速記 | 展開方向 | 說明 |
+|---|---|---|
+| 守門(測試) | 防止回歸的測試 / 啟動前檢查 | 依語境:test 或 runtime guard |
+| 打紅 / 帶紅 | 讓測試失敗 / 測試出現失敗 | |
+| 紅在正題 | 因目標行為遭破壞而失敗 | |
+| 零接線 / 零異動 / 零丟失 | 尚未接入正式流程 / 沒有任何變更 / 內容不會遺失 | 「零+名詞」壓縮一律展開成否定句 |
+| 打通 | 完成串接 | a7baf5a 硬性裁決 B |
+| 收乾 | 事件處理完成 / 清空 | |
+| 錄流 | wire log(原始通訊紀錄) | a7baf5a 硬性裁決 A,11 處全改 |
+| 閉環 | 完整流程 | |
+| 泛化 | 共用 / 抽出共同邏輯 | 僅限這個語意;機器學習的泛化(generalization)是正式術語,不改 |
+| 量牆鐘 | 以實際經過時間(wall clock)判定 | |
+| 縫隙 | 整合缺口 / 任務銜接處 | 測試設計語境的 seam 指可替換或攔截的位置,保留原文加說明,不硬譯 |
+| 臨場輸入 | 未經核可的臨時判定條件 | |
+| 誠實邊界 | 保證範圍 | |
+| 硬性項目 | 系統管控項目 / 需由系統解除的項目 | 僅限 sdlc-workbench escalation 語境的既有裁決,非全域替換規則 |
+
+### 內部可用、對外說明(英文術語:內部紀錄可保留,對使用者書面首次出現加中文說明)
+
+| 術語 | 對外寫法 |
+|---|---|
+| fail loud | 明確拒絕並回報錯誤(fail loud) |
+| fail-closed | 採 fail-closed(逾時或異常時預設拒絕) |
+| production path | 正式執行路徑 |
+| projection | 由既有紀錄重新計算(projection) |
+| one-shot | 獨立的單次執行(one-shot) |
+| oracle surface | 測試能判斷哪些行為(oracle surface) |
+| evidence runner | 執行測試並收集證據的工具(evidence runner) |
+| ownership | 依語境:責任歸屬 / 資源持有權 / 生命週期管理 |
+| bounded wait | 設有逾時上限的等待 |
+| mutation(測試) | 變異測試中刻意植入的錯誤(mutation) |
+
+## 構詞模式(比詞條更通用,新速記出現時先對照這裡)
+
+1. 「零+名詞」壓縮(零丟失 / 零接線 / 零變更)→ 展開成否定句
+2. 「異 / 全 / 雙 / 逐+名詞」文言壓縮(異 cwd / 全 package / 逐 task)→ 展開(cwd 不一致時 / 所有 package / 逐項任務)
+3. 英文名詞硬接中文動詞(打通 wire / 收乾事件 / 錄流收尾)→ 拆成完整動作句
+4. 名詞堆疊無動詞(收尾 ownership / Usage 語意雙軌 / STALE 權威判定)→ 補主詞與動詞
+5. 顏色與攻防隱喻(打紅 / 紅燈特徵 / 帶紅)→ 直述「測試失敗」;「偽陽性」通行可留
+6. 保留英文的術語首次出現加中文說明,之後可直接使用
+
+## 對照範例
+
+完整 90 條見 ai-software-engineering repo 的
+`.superpowers/sdd/2026-08-14-m3b-multi-session/readme-language-report.md`。
+以下選句子級改寫(不是換詞是重寫):前 14 組整理自 a7baf5a owner 兩輪 README 審查,
+末 1 組整理自 2026-08-19 的 owner review。
+
+| 原文 | 改後 |
+|---|---|
+| 先 quiesce 舊 session、等事件收乾與錄流收尾,再開新 | 先讓舊 session 停止接受新工作並完成收尾,等待事件處理完成並關閉 wire log,再開啟新的 session |
+| 超限 fail loud | 超出上限時明確拒絕並回報錯誤(fail loud) |
+| 切回零丟失 | 切回時內容不會遺失 |
+| 異 cwd 拒絕 | cwd 不一致時拒絕恢復 |
+| 收尾 ownership — 錄流收尾多來源併發時由 RecordingLease 保證恰一次 | 收尾責任歸屬 — 多個來源同時要求收尾時,由 `RecordingLease` 確保只執行一次 |
+| dirty-tree 拒核 | 工作樹有未提交變更時拒絕核可 |
+| 未知結局不偽裝 exit 0 | 無法確認程序結束狀態時,不會將結果記為 exit 0 |
+| 核可後規格變更即時觸發 STALE 失效 | 核可後規格一有變更,狀態立即轉為 STALE |
+| 紅燈特徵匹配已核可 descriptor | 測試輸出符合預先核可的失敗特徵 |
+| 逐 task risk 決議(selected < planner 需 override_reason) | 逐項任務的風險決議(所選風險等級低於規劃器建議時必須填寫 `override_reason`) |
+| 雙 CLI wire 打通 | 完成 Claude Code stream-json 與 Codex app-server JSON-RPC 串接 |
+| 稽核寫入失敗 fail-loud 直達 UI | 稽核寫入失敗時立即在 UI 顯示錯誤 |
+| provider 端強制零 workspace 變更 | 由 provider 強制禁止變更 workspace 內容 |
+| 80-rune 截斷 | 最多顯示 80 個 Unicode 字元 |
+| 刪除兩處守門時,必須各自紅在正題斷言 | 分別移除這兩項檢查時,對應的測試都必須因目標行為遭到破壞而失敗 |
+
+使用者每次再糾正新句,補一組進本表。
+
+## 內外分界
+
+僅供代理人使用的內部紀錄(例如 `.agent/`、`.remember/` 與內部進度紀錄)可保留
+精確英文術語及既有縮寫。提交至 README、docs、commit、PR 或交付給使用者的內容,
+仍須遵守本規範。內部紀錄的內容要進對外文字時,經過語言校對那一段,不直接複製貼上。
+
+## 校對工作流(v2:兩段式)
+
+輸出書面中文分兩段檢查,不得合併為一次:
+
+1. **技術審查** — 事實、程式路徑、測試證據。此段不管語言。
+2. **語言審查** — 只處理台灣用語、句子完整性與可讀性;**不得改變技術判定**。
+   - 對岸用語:環境有 `zhtw-mcp` 之類工具先跑 lint 列 issue
+   - 代理人速記:grep 清單掃(`守門|打紅|帶紅|零接線|閉環|收乾|打通|錄流|量牆鐘|臨場|誠實邊界`)
+   - 句子自然度:無法機械判定,人工或獨立語言 reviewer 通讀
+
+lint issue 分四類:必改 / 建議改 / false positive(語境誤判,如「一次性 → 拋棄式」、
+「前綴 → 字首」、「通過[pass 意] → 透過」)/ 排版破壞(標點空格刪除、`-` → `~` 數字範圍、
+表格半形 `,` 改全形)。確定需修改的項目可批次替換;邊界案例依既有用詞或使用者偏好處理;
+false positive 與排版類絕不動。完成後使用者肉眼掃補抓字典盲區。
+
+全文詞彙替換前先 grep 既有用詞,對齊目前最常使用的版本,避免引入新詞造成不統一。
+不確定某詞是否台灣常用時,主動標出讓使用者選、不要默默用下去。
+
+## 詞表:對岸用語 → 台灣對應(v1 保留)
+
+| 避免 | 使用 | 說明 |
+|---|---|---|
+| 優化 | 最佳化 | |
+| 數據 / 數據源 | 資料 / 資料來源 | |
+| 用戶 | 使用者 | |
+| 組件 | 元件 | |
+| 健壯性 | 穩健性 / 強固性 | |
+| 通過 [X 方式] | 透過 [X 方式] | 「通過考試 / 通過門檻」這類 pass 意保留「通過」 |
+| 調優 | 調整最佳化 / 調校 | 兩岸都用但對岸高頻,zhtw 字典常沒收錄 |
+| 文件(指 file) | 檔案 | 文件(指 document)兩岸都用 |
+| 視頻 | 影片 | |
+| 軟件 | 軟體 | |
+| 質量 | 品質 | |
+| 項目(指 project) | 專案 | 項目(指 item / 條目)兩岸都用 |
+| 根因 | 原因 | 使用者實際用語習慣 |
+| 灰度(發布) | 分批上線 / canary release | 「灰度」為對岸用語,台灣不通用 |
+| 上報 | 回報 / 開 issue 給上游 | 「上報」偏對岸公文語感 |
+| 回滾 | rollback / 回退 | 工程溝通直接用原文最清楚 |
+| (訊息 / 資料)落地 | 寫入 / 送達 | 「落地」保留給「方案落實」語境 |
+| 體檢(repo 體檢) | 健檢 | 台灣說健康檢查 / 健檢 |
+| ○○窗(停頓窗 / 觀察窗) | ○○期間 / window(原文) | 「窗」單字直譯生硬 |
+| 錯位消費 | 從錯誤的 offset 消費 | 生造詞,直接描述 |
+| 播種(計數器/資料 seed) | seed(原文) | 生造譯名;農業語境的播種不受影響 |
+| 離組 | 離開 group | leave group 直譯生硬 |
+| 懶載入 | 延遲載入 | a7baf5a 補收 |
+| 自動探測 | 自動偵測 | a7baf5a 補收 |
+| 表示圖層 | 呈現層 | a7baf5a 補收 |
+
+## 語感避免類(v1 保留)
+
+- 「動詞+爆」構詞(拉爆 / 打爆 / 捅爆 / 刷爆)— 對岸網路語感
+- 帶政治梗的流行語(開好開滿 / 發大財 / 貨出得去)— 技術文件會觸發政治聯想
+- 中性網路語(一坨 / 超猛 / 神扯 / 爆炸)— 閒聊可用,正式書面避免
+
+**核心原則(使用者明示)**:台灣中文語境沒有合適對應詞時,直接用英文原文並
+附註說明,不要生造中文譯名。
+
+**Why**:共同語言降低溝通摩擦。對岸用語與生造譯名觸發違和感;代理人速記則來自
+模型的脈絡自我增強——一旦某速記在對話早期出現,後續生成傾向沿用並加深它,
+單靠「請用自然中文」的指示每次都要對抗整個上文累積的慣性,所以需要迴圈外的
+固定語言審查段作為打斷點。
+
+**How to apply**:輸出任何書面中文前對照本表與構詞模式;技術內容完成後跑第二段
+語言審查。遇到新的技術詞彙先判斷台灣是否有慣用譯名,沒有就用原文加一句說明。
+使用者再校正新詞或新句時,更新本表。
+
+exec
+/bin/zsh -lc 'cat /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/review-p1-r1.md; nl -ba /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/handoff-p1.md; git status --short; git rev-parse HEAD; git log --format=fuller 060cc84d8cd00ed0e7ff50448936ef107b1e31b1..0e99924817bc0f7339f2d6580e8f2216be6a17bf; git diff --stat 060cc84d8cd00ed0e7ff50448936ef107b1e31b1 0e99924817bc0f7339f2d6580e8f2216be6a17bf' in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+本輪需修正診斷措辭；功能實作未發現阻擋問題，但功能 commit 的敘述仍超出保存證據。
+
+- 基準 SHA：`060cc84d8cd00ed0e7ff50448936ef107b1e31b1`
+- 受審 SHA：`ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf`
+- 審查範圍：基準版規劃書、兩個變更檔案、兩筆 commit 訊息、交接紀錄及指定的六份證據。
+- 本機 HEAD 與既有遠端追蹤參照均等於受審 SHA；基準為共同祖先。未 fetch、未修改檔案、未執行 git 寫入。
+
+**問題清單**
+
+1. **[P2] 功能 commit 的「會立即回報」仍未限縮至實測觀察。**  
+   `abc6f8deca327dd52717145de01b0544117c336a` 寫道：「多個 bridge 程序同時首次寫入時，PRAGMA journal_mode=WAL 會立即回報 database is locked」。[重現輸出](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-base.txt:1)只保存例外次數與發生位置；[腳本](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro200.py:10)沒有量測等待時間，不能據此支持未加條件的「會立即」。
+
+   建議以後續 commit 明確澄清：「本專案並行首次寫入測試曾於 `PRAGMA journal_mode=WAL` 出現 `database is locked`；保存輸出未量測等待時間，不據此推論 busy 等待機制一律失效。」保留既有歷史即可，無須改寫 commit。最後版[程式註解](/Users/eason/playground/project/agent-mailroom-kil-p1/src/agent_mailroom/identity.py:86)已限縮為本專案觀察，並明示 WAL 仍可能回傳忙碌錯誤，這部分符合要求。
+
+2. **[P3，非阻擋] 交接紀錄的下一步仍指定舊 SHA。**  
+   [交接紀錄](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/handoff-p1.md)頂端正確記載 `ec06c219…`，但「下一步」仍要求送審 `abc6f8de…`。本輪依使用者指定的完整 SHA 審查，未受影響；請同步修正，避免後續誤用。
+
+**規劃書逐項核對**
+
+| 規則／完成條件 | 審查結果 |
+|---|---|
+| 共用鎖檔與鎖範圍 | 符合。使用同目錄 `key_index.sqlite3.lock`；鎖涵蓋建檔、WAL、建表及 `_connect()` 關閉連線，`mkdir` 在取鎖前。 |
+| 延遲建立 | 符合。建構式未新增磁碟寫入；新增鎖僅在 `_ensure_created()` 建立，notification-only 路徑未變更。 |
+| 缺表修復 | 符合。每次 `record()` 仍執行 `CREATE TABLE IF NOT EXISTS`，既有修復測試保留。 |
+| 權限 | 符合。目錄建立使用 `0o700`、資料庫使用 `0o600`，新增 FileLock 明確設定 `mode=0o600`，並新增 POSIX 權限測試。 |
+| 5 秒逾時 | 符合。類別常數 `_INIT_LOCK_TIMEOUT = 5` 傳入 FileLock；初始化層沒有吞錯或額外重試。 |
+| bridge 回報 Timeout | 符合。本次直接檢查已安裝 filelock 3.32.6，確認 `Timeout` 繼承 `OSError`；[record_binding](/Users/eason/playground/project/agent-mailroom-kil-p1/src/agent_mailroom/bridge.py:151)既有 `except (OSError, sqlite3.Error)` 會交由 `log_index_error` 寫入 stderr。 |
+| 其他操作及 INSERT 不加鎖 | 符合。INSERT 在 `_ensure_created()` 返回後執行；其他方法未變更。 |
+| 既有測試保留 | 符合。原測試未刪除，新增三個測試。 |
+| 新增測試驗證意圖 | 靜態審查符合，詳見下述限制。 |
+| 200 輪逐筆查回 | 腳本符合；保存輸出記載修正後 200 輪零失敗。 |
+| 完整驗證指令 | 功能 commit 有完整通過紀錄；受審版另有 identity 與 ruff 通過紀錄。 |
+
+新增[等待測試](/Users/eason/playground/project/agent-mailroom-kil-p1/tests/test_identity.py:363)由另一程序持鎖，確認 `record()` 尚未完成、資料庫尚未建立，釋鎖後成功查回；[逾時測試](/Users/eason/playground/project/agent-mailroom-kil-p1/tests/test_identity.py:387)確認拋出 `Timeout`、沒有對照，釋鎖後可恢復。移除鎖時，前者通常會提前完成而失敗，後者不會得到預期例外。因此測試確實針對鎖的意圖。交接宣稱的移除鎖反向驗證未附獨立輸出，本次未將它視為已重現結果。
+
+**驗證結果**
+
+- 本次直接執行：
+  - `ruff check --no-cache .`：通過。
+  - `ruff format --check --no-cache .`：通過，44 個檔案。
+  - `git diff --check`：通過。
+  - 比較 `abc6f8de…` 與受審版兩檔的 AST（可執行語法結構）：相同，確認最後一筆 commit 僅改註解。
+- 保存證據：
+  - `verify-p1.txt`：功能 commit 完整 pytest **576 passed**；ruff check、format 均 exit 0。
+  - `test-identity-p1.txt`：**24 passed**。
+  - `verify-p1-r2.txt`：受審內容 identity **24 passed**；ruff 均 exit 0。
+  - pytest 紀錄有一項 Starlette／AnyIO 棄用警告，沒有測試失敗。
+
+重現腳本第 25–41 行使用八個程序工作者，每輪建立新目錄，等待八次 `record()` 結果後，**仍逐一執行八次 `lookup()`**，核對筆數、`member_name`、`terminal_id`、`session_key`；沒有只檢查程序成功。它以程序池並行提交，沒有同步起跑屏障，但基準輸出確實捕捉到競態：
+
+- 基準：200 輪中 137 輪失敗，475 個例外、475 筆查回失敗，位置均為 WAL PRAGMA。
+- 修正後：200 輪零失敗、零例外、零查回失敗。
+
+兩份輸出未自行記錄 SHA；版本歸屬依交接紀錄，無法單憑輸出獨立證明。
+
+**未驗證項目與試跑觀察**
+
+本次 pytest 在啟動捕捉輸出時，因唯讀沙箱沒有可用暫存目錄而中止，尚未執行測試；未獨立重跑完整套件、200 輪重現、移除鎖反向驗證或 bridge 實際逾時回報。真實 BAT 連線不在規劃範圍；非 POSIX 行為也未驗證。
+
+既有虛擬環境可直接執行 ruff 與 Python，無須安裝。git 發出無法建立 `/tmp/xcrun_db-*` 快取的警告，但指定 SHA 的讀取、差異與祖先核對均有返回結果。這些限制應由整合者轉記試跑紀錄。
+
+審查結論：需修正     1	# 交接紀錄：key-index-init-lock-p1-filelock
+     2	
+     3	- **目前狀態**：待審查（分支：`feat/key-index-init-lock-p1-filelock`，最新 SHA：`0e99924817bc0f7339f2d6580e8f2216be6a17bf`（審查 r1 後新增的空 commit，只更正 `abc6f8de` 的 commit 訊息措辭；前一版 `ec06c219`、功能 commit 為 `abc6f8de`），已推送且等於 `origin/feat/key-index-init-lock-p1-filelock`）
+     4	- **基準起點**：`key-index-init-lock-base-v1`（`060cc84d8cd00ed0e7ff50448936ef107b1e31b1`）
+     5	- **相關連結**：規劃書 `docs/plans/2026-12-02-key-index-init-lock.md`（tag `key-index-init-lock-plan-v1`）｜ 票單 Refs：`key-index-init-lock-plan-v1` ｜ 審查紀錄：`review-p1-r1.md`
+     6	
+     7	## 1. 已做的決定
+     8	- 鎖檔 `key_index.sqlite3.lock`（與資料庫同目錄，`mode=0o600`），鎖範圍涵蓋建檔、`PRAGMA journal_mode=WAL`、`CREATE TABLE IF NOT EXISTS` 到連線關閉；`mkdir` 在取鎖前。
+     9	- 逾時為類別常數 `KeyIndex._INIT_LOCK_TIMEOUT = 5`，逾時拋 `filelock.Timeout`（OSError），不吞、不重試；未改 bridge。
+    10	- 建構式與非 record 路徑不變，鎖檔只在 `_ensure_created` 建立；touch／lookup／delete_row／purge 與 INSERT 不加鎖。
+    11	- 整合者要求註解限縮診斷措辭：改為只描述本專案並行測試的觀察，不宣稱一律立即失敗或 WAL 不會忙碌（r2 commit）。
+    12	- 更新 `_ensure_created` 內已不正確的 race 註解（原「Not O_EXCL ... losing the race」改為說明鎖已序列化）。
+    13	- 測試的持鎖者用子程序（`sys.executable -c` + FileLock），不依賴 filelock 同程序行為。
+    14	- 範圍：`src/agent_mailroom/identity.py`、`tests/test_identity.py`；新增 3 個測試（a 等待後完成、b 逾時後恢復、c 鎖檔 0o600，c 為 posix 限定 skipif）。
+    15	
+    16	- 審查 r1 問題 1（P2，`abc6f8de` 訊息「會立即回報」超出證據）：歷史不可改寫，改以空 commit `0e99924817bc0f7339f2d6580e8f2216be6a17bf` 更正措辭（trailer 已解析：Refs、Phase），未改任何檔案。
+    17	- 審查 r1 問題 2（P3，交接紀錄下一步仍指定舊 SHA）：已將下一步改為送審新 SHA。
+    18	
+    19	## 2. 已驗證／未驗證
+    20	- **已驗證**（受測 SHA：`abc6f8de...`）：
+    21	  - `uv run pytest -q && uv run ruff check . && uv run ruff format --check .` → 全數通過（576 passed、ruff 皆 exit 0）；證據 `evidence/verify-p1.txt`
+    22	  - `uv run pytest -q tests/test_identity.py` → 24 passed；證據 `evidence/test-identity-p1.txt`
+    23	  - 200 輪（8 程序，`evidence/repro200.py`，主程序 lookup 驗證 member_name／terminal_id／session_key）：
+    24	    - base（改程式前）：137/200 輪失敗，475 例外、475 筆查回失敗，皆為 `OperationalError: database is locked` 於 `PRAGMA journal_mode=WAL`（`evidence/repro-base.txt`）
+    25	    - 修正後（commit `abc6f8de`）：0/200 輪失敗，0 例外、0 查回失敗（`evidence/repro-fix.txt`）
+    26	  - **反向驗證**：暫時將 `with lock:` 改為 `if True:` 後跑 `tests/test_identity.py`，4 個測試失敗（既有並行建立測試、新增 a、b、c），20 通過；已還原（工作樹乾淨、commit 為鎖存在版本）。
+    27	  - r1 後空 commit `0e99924`：`git diff ec06c219 HEAD --stat` 為空（無檔案變更），故不重跑測試；上列驗證結果沿用。
+    28	  - r2（只改註解，SHA `ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf`）：`uv run ruff check . && uv run ruff format --check .` 與 `uv run pytest -q tests/test_identity.py`（24 passed）→ 通過；證據 `evidence/verify-p1-r2.txt`。完整 pytest 未重跑（只改註解，上列 576 passed 的受測 SHA 為 `abc6f8de`，r2 僅註解差異）。
+    29	- **未驗證**：
+    30	  - 真實 dev BAT 連線（規劃書不在範圍）。
+    31	  - Codex 端可能無法跑 uv（唯讀沙箱），審查者若無法執行須列為未驗證。
+    32	  - 非 posix 平台（Windows）鎖行為與權限測試未跑。
+    33	
+    34	## 3. 下一步
+    35	1. 整合者送 Codex 審查 r2（第 2 輪），受審 SHA `0e99924817bc0f7339f2d6580e8f2216be6a17bf`（基準仍為 `060cc84d`）。
+    36	2. 審查通過後依 4.5 合併；驗證指令見上。
+    37	
+    38	## 4. 環境設定
+    39	- `uv sync` 耗時約 0.75 秒（real；快取命中，已有 uv cache）。
+    40	- 無需 `.env`。注意：完整 pytest 約 156 秒。
+    41	- 與規劃書不一致：無。補充：200 輪 base 失敗率（137/200）低於規劃書提供的 160/200，屬機器差異，未作為通過條件。
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-08R0wQ4q' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-h8NaFyrh' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-CH3yST5u' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-waF4yAQb' (errno=Operation not permitted)
+0e99924817bc0f7339f2d6580e8f2216be6a17bf
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-NDrypp09' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-mprLRXiO' (errno=Operation not permitted)
+commit 0e99924817bc0f7339f2d6580e8f2216be6a17bf
+Author:     eason_tseng <slam0504@gmail.com>
+AuthorDate: Wed Dec 2 00:27:06 2026 +0800
+Commit:     eason_tseng <slam0504@gmail.com>
+CommitDate: Wed Dec 2 00:27:06 2026 +0800
+
+    docs: 依審查 r1 更正 abc6f8d 的診斷措辭
+    
+    abc6f8d 訊息中「會立即回報」超出證據：本專案並行首次寫入測試曾於 PRAGMA journal_mode=WAL 出現 database is locked；保存輸出未量測等待時間，不據此推論 busy 等待機制一律失效，WAL 模式仍可能回傳忙碌錯誤。
+    
+    Refs: key-index-init-lock-plan-v1
+    Phase: key-index-init-lock-p1
+
+commit ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf
+Author:     eason_tseng <slam0504@gmail.com>
+AuthorDate: Wed Dec 2 00:24:00 2026 +0800
+Commit:     eason_tseng <slam0504@gmail.com>
+CommitDate: Wed Dec 2 00:24:00 2026 +0800
+
+    docs: 限縮 KeyIndex 初始化鎖註解的診斷措辭
+    
+    註解只描述本專案並行測試的觀察，不再做一般性斷言。
+    
+    Refs: key-index-init-lock-plan-v1
+    Phase: key-index-init-lock-p1
+
+commit abc6f8deca327dd52717145de01b0544117c336a
+Author:     eason_tseng <slam0504@gmail.com>
+AuthorDate: Wed Dec 2 00:16:10 2026 +0800
+Commit:     eason_tseng <slam0504@gmail.com>
+CommitDate: Wed Dec 2 00:16:10 2026 +0800
+
+    fix: 以 FileLock 序列化 KeyIndex 的首次初始化
+    
+    多個 bridge 程序同時首次寫入時，PRAGMA journal_mode=WAL 會立即回報 database is locked，
+    改用與資料庫同目錄的鎖檔，把建檔、WAL 切換與建表序列化；逾時 5 秒拋出 filelock.Timeout。
+    
+    Refs: key-index-init-lock-plan-v1
+    Phase: key-index-init-lock-p1
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-o66biGwz' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-crpGk5rj' (errno=Operation not permitted)
+ src/agent_mailroom/identity.py |  54 ++++++++++++---------
+ tests/test_identity.py         | 105 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 138 insertions(+), 21 deletions(-)
+
+exec
+/bin/zsh -lc "cat docs/plans/2026-12-02-key-index-init-lock.md; sed -n '1,145p' src/agent_mailroom/identity.py; sed -n '280,450p' tests/test_identity.py; for p in /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/verify-p1.txt /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/test-identity-p1.txt /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/verify-p1-r2.txt /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-base.txt /Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-fix.txt; do printf '\\n%s\\n' \""'$p"; tail -n 12 "$p"; done' in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+# KeyIndex 並行初始化序列化：規劃書
+
+## 背景
+
+`KeyIndex._ensure_created()`（`src/agent_mailroom/identity.py`）在每次 `record()` 前執行 `PRAGMA journal_mode=WAL` 與 `CREATE TABLE IF NOT EXISTS`，但沒有把這兩步在程序之間序列化。多個 bridge 程序同時對一個尚未初始化的 `key_index.sqlite3` 首次寫入時，可能出現 `sqlite3.OperationalError: database is locked`。
+
+- 2026-12-01 dev-bat-version 的 4.7 驗證中，`tests/test_identity.py::test_key_index_record_survives_concurrent_creation_from_separate_processes` 間歇失敗；main 上也可重現。dev-bat-version-p1 未修改 identity 相關程式。
+- 提供的實測結果（本次未重跑）：8 程序 × 200 輪，160 輪失敗，失敗位置為 `PRAGMA journal_mode=WAL`。
+- 診斷限縮：`timeout=5` 在本次競態未等待；預先切成 WAL 的本次測試無失敗。依 SQLite 官方說明，busy 等待機制不保證每次鎖競爭都會啟用，WAL 模式仍可能回傳忙碌錯誤；以上只描述本次觀察，不推論為一般保證。本機 SQLite 3.50.4。
+- 影響：bridge 的 `record_binding` 會攔下索引寫入錯誤並只寫 stderr，註冊仍成功，但缺少 terminal ID 對照，之後 `recover_session` 無法依 terminal ID 找回 session_key。
+
+2026-12-02 使用者核定：以 FileLock 序列化初始化。
+
+## 規則
+
+- 所有程序使用同一個鎖檔：與資料庫同目錄的 `key_index.sqlite3.lock`。
+- 鎖的範圍：`_ensure_created()` 中從建立資料庫檔案、`PRAGMA journal_mode=WAL`、`CREATE TABLE IF NOT EXISTS`，到該連線關閉為止。目錄必須先存在才能建立鎖檔，`mkdir` 可在取鎖前。
+- 逾時：明確設定 5 秒（類別常數，方便測試覆寫）。逾時時 `record()` 拋出 `filelock.Timeout`（屬於 `OSError`），由 bridge 既有的 `log_index_error` 回報到 stderr；不吞掉錯誤、不重試。
+- 保留：延遲建立（建構式與 notification-only 路徑不得建立目錄、資料庫或鎖檔）、缺表修復（每次 `record()` 仍執行 `CREATE TABLE IF NOT EXISTS`）、資料庫檔 0o600、目錄 0o700。鎖檔權限設為 0o600。
+- `touch`／`lookup`／`delete_row`／`purge` 與 `record()` 的 INSERT 不加鎖（不在本次範圍）。
+
+## 階段
+
+只有一個階段 `p1`。
+
+| 欄位 | 說明 |
+|---|---|
+| 範圍 | `src/agent_mailroom/identity.py`（`KeyIndex._ensure_created` 與相關常數）、`tests/test_identity.py` |
+| 前置階段 | 無 |
+| 共用檔案負責者 | p1 |
+| 允許開始條件 | `key-index-init-lock-base-v1` 已建立 |
+| 完成條件 | 見下方 |
+
+完成條件：
+
+1. 依「規則」實作完成；既有 `test_identity.py` 測試（含並行建立測試與延遲建立／權限測試）全部保留且通過。
+2. 新增測試（放在 `tests/test_identity.py`）：
+   a. 另一個程序或另一個鎖持有者持有 `key_index.sqlite3.lock` 時，`record()` 會等待、不會完成寫入；釋鎖後在逾時內完成，並可用 `lookup()` 查回。
+   b. 持鎖超過逾時時（測試可把逾時覆寫成短時間），`record()` 拋出 `filelock.Timeout`，且未寫入對照；釋鎖後再次 `record()` 成功並可查回。
+   c. 鎖檔權限為 0o600（posix）。
+   測試必須針對意圖：若移除鎖，a、b 會失敗。
+3. 200 輪重現測試：以 8 個獨立程序、每輪新目錄同時首次 `record()`，每輪 8 筆對照都要能以 `lookup()` 正確查回（`member_name`、`terminal_id`、`session_key` 相符）。修正後 200 輪 0 失敗。修正前在 base 上用同一支腳本跑一次作為對照（預期有失敗，用來證明腳本能抓到問題；結果照實記錄，不作為通過條件）。腳本與輸出保存供審查，不提交進 repo。
+4. 驗證指令通過，完整輸出保存供審查。
+
+## 驗證指令
+
+```
+uv run pytest -q && uv run ruff check . && uv run ruff format --check .
+```
+
+## 不在範圍內
+
+- 4.8 分支清理（dev-bat-version 與本 topic）。
+- 真實 dev BAT 連線驗收。
+- bridge 錯誤處理與其他 `KeyIndex` 方法的鎖。
+"""Automatically persisted per-registration credentials and legacy identity import."""
+
+import json
+import os
+import re
+import secrets
+import sqlite3
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+from filelock import FileLock, Timeout
+
+
+def utc_now() -> str:
+    # Fixed-width microseconds keep lexical string ordering == chronological ordering.
+    return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
+def _is_missing_table(exc: sqlite3.OperationalError) -> bool:
+    # "file exists but table missing" (a crash or race before CREATE TABLE) must read as
+    # empty/no-op, not raise; any other OperationalError is a real problem and re-raised.
+    return "no such table" in str(exc)
+
+
+class IdentityStore:
+    """Immutable credential files, addressed by private random session keys, never member names."""
+
+    def __init__(self, directory: Path):
+        self.directory = directory.expanduser().resolve()
+
+    def create(self, token: str | None = None) -> tuple[str, str]:
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        key = f"session_{uuid4().hex}"
+        token = token or secrets.token_urlsafe(32)
+        fd = os.open(self.directory / f"{key}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as file:
+            json.dump({"version": 1, "token": token}, file)
+            file.flush()
+            os.fsync(file.fileno())
+        return key, token
+
+    def token(self, session_key: str) -> str:
+        if not re.fullmatch(r"session_[a-f0-9]{32}", session_key):
+            raise ValueError("Invalid session_key.")
+        path = self.directory / f"{session_key}.json"
+        if not path.is_file():
+            raise ValueError(
+                "Unknown session_key. Check that the bridge uses the original --state-dir. "
+                "If you are sure this key is yours and its credential file is truly lost, "
+                "use reconnect_member with the same room_id/member_name and your new BAT terminal; "
+                "do not create_room/join_room under a new member name."
+            )
+        return load_token(path)
+
+
+class KeyIndex:
+    """Local, best-effort index mapping a BAT terminal ID back to its own session_key.
+
+    Backed by a SQLite file in the bridge's state dir, shared by every bridge process on
+    this machine. Never stores bearer tokens; only session_key strings (already private
+    capabilities addressed by IdentityStore) and the BAT identifiers used to look them up.
+
+    Entirely lazy: the constructor touches no disk. The directory, the database file and
+    its schema are created only by record(), the first actual write. Notification-only
+    processing (notification_key, never session_key) never calls record(), so it must
+    never see this index directory come into existence; every other method is a no-op
+    (or returns an empty result) while the file does not yet exist.
+    """
+
+    # Seconds to wait for the init lock; a class attribute so tests can shorten it.
+    _INIT_LOCK_TIMEOUT = 5
+
+    def __init__(self, directory: Path):
+        self.directory = directory.expanduser().resolve()
+        self.path = self.directory / "key_index.sqlite3"
+
+    def _ensure_created(self) -> None:
+        # Keyed on the schema, not the file: a process may create the file (or lose the
+        # race to another process doing so) and crash before CREATE TABLE, leaving a file
+        # that exists but has no table. Running this unconditionally, with a cheap
+        # CREATE TABLE IF NOT EXISTS, makes every record() self-healing instead of
+        # permanently broken.
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # Serialize creation, the WAL switch and the schema statement across processes.
+        # In this project's concurrency test, concurrent first-time PRAGMA
+        # journal_mode=WAL raised "database is locked" without waiting out the
+        # connection timeout; SQLite does not guarantee its busy handler runs for every
+        # lock conflict, and WAL mode can still return busy errors. On timeout this
+        # raises filelock.Timeout (an OSError); it is neither swallowed nor retried here.
+        lock = FileLock(str(self.path) + ".lock", timeout=self._INIT_LOCK_TIMEOUT, mode=0o600)
+        with lock:
+            if not self.path.exists():
+                # Not O_EXCL: the lock already serializes creators; this only has to
+                # create the file with private permissions if it is missing.
+                fd = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600)
+                os.close(fd)
+            with self._connect() as conn:
+                # WAL is a persistent file-level setting; setting it on every call is
+                # harmless.
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS key_index (
+                        room_id TEXT NOT NULL,
+                        member_name TEXT NOT NULL,
+                        runtime TEXT NOT NULL,
+                        profile_id TEXT NOT NULL,
+                        terminal_id TEXT NOT NULL,
+                        session_key TEXT NOT NULL,
+                        last_used_at TEXT NOT NULL,
+                        PRIMARY KEY (room_id, member_name)
+                    )
+                    """
+                )
+
+    @contextmanager
+    def _connect(self):
+        # A fresh connection per call, closed after use: simplest safe approach given
+        # multiple OS processes touch this file concurrently.
+        conn = sqlite3.connect(self.path, timeout=5)
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def record(
+        self,
+        *,
+        room_id: str,
+        member_name: str,
+        runtime: str,
+        profile_id: str,
+        terminal_id: str,
+        session_key: str,
+        now: str | None = None,
+    ) -> None:
+        self._ensure_created()
+        now = now if now is not None else utc_now()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO key_index
+        member_name="claude",
+        runtime="claude",
+        profile_id="default",
+        terminal_id="term-1",
+        session_key="session_" + "a" * 32,
+    )
+    rows = index.lookup(runtime="claude", profile_id="default", terminal_id="term-1")
+    assert len(rows) == 1
+    assert rows[0]["session_key"] == "session_" + "a" * 32
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_key_index_record_survives_concurrent_creation_from_separate_processes(tmp_path):
+    # Real bridges are separate OS processes, so this races the initial CREATE TABLE
+    # across processes rather than threads sharing one interpreter/connection.
+    directory = tmp_path / "sessions"
+    members = [f"agent-{i}" for i in range(8)]
+    with ProcessPoolExecutor(max_workers=8) as pool:
+        list(pool.map(_record_in_subprocess, [str(directory)] * len(members), members))
+
+    index = KeyIndex(directory)
+    for member in members:
+        rows = index.lookup(runtime="claude", profile_id="default", terminal_id=member)
+        assert len(rows) == 1
+        assert rows[0]["member_name"] == member
+    if os.name == "posix":
+        assert index.path.stat().st_mode & 0o777 == 0o600
+
+
+_HOLD_LOCK = (
+    "import sys\n"
+    "from filelock import FileLock\n"
+    "with FileLock(sys.argv[1]):\n"
+    "    print('locked', flush=True)\n"
+    "    sys.stdin.read()\n"
+)
+
+
+@pytest.fixture
+def hold_init_lock(tmp_path):
+    # The lock is held by a separate process, like another bridge, so mutual exclusion
+    # does not depend on filelock's per-process (thread-local/singleton) behaviour.
+    directory = tmp_path / "sessions"
+    directory.mkdir()
+    lock_path = directory / "key_index.sqlite3.lock"
+    holder = subprocess.Popen(
+        [sys.executable, "-c", _HOLD_LOCK, str(lock_path)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert holder.stdout.readline().strip() == "locked"
+
+        def release():
+            holder.stdin.close()
+            holder.wait(timeout=10)
+
+        yield directory, release
+    finally:
+        if holder.poll() is None:
+            holder.kill()
+            holder.wait()
+        holder.stdin.close()
+        holder.stdout.close()
+
+
+def _record_one(index: KeyIndex, member: str = "claude") -> None:
+    index.record(
+        room_id="room_lock",
+        member_name=member,
+        runtime="claude",
+        profile_id="default",
+        terminal_id="term-lock",
+        session_key="session_" + "c" * 32,
+    )
+
+
+def _lookup_lock_row(index: KeyIndex):
+    return index.lookup(runtime="claude", profile_id="default", terminal_id="term-lock")
+
+
+def test_key_index_record_waits_for_init_lock_then_completes(hold_init_lock):
+    directory, release = hold_init_lock
+    index = KeyIndex(directory)
+    errors: list[BaseException] = []
+
+    def run():
+        try:
+            _record_one(index)
+        except BaseException as exc:  # noqa: BLE001 - surfaced by the assertion below
+            errors.append(exc)
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    worker.join(timeout=1)
+    assert worker.is_alive(), "record() must wait while another holder owns the init lock"
+    assert not index.path.exists()
+
+    release()
+    worker.join(timeout=index._INIT_LOCK_TIMEOUT)
+    assert not worker.is_alive()
+    assert errors == []
+    assert len(_lookup_lock_row(index)) == 1
+
+
+def test_key_index_record_times_out_on_held_init_lock_then_recovers(hold_init_lock, monkeypatch):
+    directory, release = hold_init_lock
+    monkeypatch.setattr(KeyIndex, "_INIT_LOCK_TIMEOUT", 0.3)
+    index = KeyIndex(directory)
+
+    with pytest.raises(Timeout):
+        _record_one(index)
+    assert not index.path.exists()
+    assert _lookup_lock_row(index) == []
+
+    release()
+    _record_one(index)
+    assert len(_lookup_lock_row(index)) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+def test_key_index_init_lock_file_is_private(tmp_path):
+    index = KeyIndex(tmp_path / "sessions")
+    _record_one(index)
+    lock_path = index.directory / "key_index.sqlite3.lock"
+    assert lock_path.is_file()
+    assert lock_path.stat().st_mode & 0o777 == 0o600
+
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/verify-p1.txt
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-kil-p1/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+576 passed, 1 warning in 156.40s (0:02:36)
+EXIT pytest=0
+All checks passed!
+EXIT ruff-check=0
+44 files already formatted
+EXIT ruff-format=0
+SHA=abc6f8deca327dd52717145de01b0544117c336a
+
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/test-identity-p1.txt
+........................                                                 [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-kil-p1/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+24 passed, 1 warning in 2.62s
+
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/verify-p1-r2.txt
+44 files already formatted
+EXIT ruff-format=0
+........................                                                 [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-kil-p1/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+24 passed, 1 warning in 2.89s
+EXIT pytest-identity=0
+SHA=ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf（commit 後，受測內容與此 commit 的檔案相同）
+
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-base.txt
+identity module: /Users/eason/playground/project/agent-mailroom-kil-p1/src/agent_mailroom/identity.py
+runs=200 workers=8 failed_runs=137 exceptions=475 lookup_failures=475
+475 OperationalError: database is locked @ record:128:self._ensure_created() <- _ensure_created:90:conn.execute("PRAGMA journal_mode=WAL")
+
+/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/evidence/repro-fix.txt
+identity module: /Users/eason/playground/project/agent-mailroom-kil-p1/src/agent_mailroom/identity.py
+runs=200 workers=8 failed_runs=0 exceptions=0 lookup_failures=0
+
+exec
+/bin/zsh -lc 'git rev-parse ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf''^{tree} 0e99924817bc0f7339f2d6580e8f2216be6a17bf''^{tree}; git diff --exit-code --no-ext-diff ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf 0e99924817bc0f7339f2d6580e8f2216be6a17bf; git log --format='"'%H %P' ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf..0e99924817bc0f7339f2d6580e8f2216be6a17bf; git merge-base 060cc84d8cd00ed0e7ff50448936ef107b1e31b1 0e99924817bc0f7339f2d6580e8f2216be6a17bf; git rev-parse refs/remotes/origin/feat/key-index-init-lock-p1-filelock refs/remotes/origin/feat/key-index-init-lock; git show -s --format=%B 0e99924817bc0f7339f2d6580e8f2216be6a17bf | git interpret-trailers --parse; git diff --check 060cc84d8cd00ed0e7ff50448936ef107b1e31b1 0e99924817bc0f7339f2d6580e8f2216be6a17bf" in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 0ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-FLXcw1m5' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-xJn7xmSz' (errno=Operation not permitted)
+5cc4b0a4f3777624a88fdcd9a997578ac1ab0295
+5cc4b0a4f3777624a88fdcd9a997578ac1ab0295
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-5abp4VWf' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-wskSQRTG' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-mk0iO2wM' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-wC7Eo2zr' (errno=Operation not permitted)
+0e99924817bc0f7339f2d6580e8f2216be6a17bf ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-jqNNiKBO' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-EU6mySDV' (errno=Operation not permitted)
+060cc84d8cd00ed0e7ff50448936ef107b1e31b1
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-ga2x87qe' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-QdhOVXGV' (errno=Operation not permitted)
+0e99924817bc0f7339f2d6580e8f2216be6a17bf
+060cc84d8cd00ed0e7ff50448936ef107b1e31b1
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-N7DhiCoi' (errno=Operation not permitted)
+git: error: couldn't create cache file '/tmp/xcrun_db-wBJUTHOw' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-pmIGH6EH' (errno=Operation not permitted)
+git: error: couldn't create cache file '/tmp/xcrun_db-0120uLL3' (errno=Operation not permitted)
+Refs: key-index-init-lock-plan-v1
+Phase: key-index-init-lock-p1
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-uwSsCQPj' (errno=Operation not permitted)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-yBSm5wq6' (errno=Operation not permitted)
+
+codex
+已確認兩項修正：新增的空 commit 明確限縮了原診斷措辭，交接紀錄的下一步也已改為本輪受審 SHA。兩版的 tree SHA 完全相同，可沿用 r1 對程式與測試的核對結果；我正在完成差異與版本核對的退出碼檢查。
+exec
+/bin/zsh -lc "python3 -B -c 'import subprocess
+checks = [
+(\"r1 到 r2 無檔案差異\", [\"git\",\"diff\",\"--exit-code\",\"--no-ext-diff\",\"ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf\",\"0e99924817bc0f7339f2d6580e8f2216be6a17bf\"]),
+(\"基準到受審版 diff check\", [\"git\",\"diff\",\"--check\",\"060cc84d8cd00ed0e7ff50448936ef107b1e31b1\",\"0e99924817bc0f7339f2d6580e8f2216be6a17bf\"]),
+(\"基準為受審版祖先\", [\"git\",\"merge-base\",\"--is-ancestor\",\"060cc84d8cd00ed0e7ff50448936ef107b1e31b1\",\"0e99924817bc0f7339f2d6580e8f2216be6a17bf\"]),
+(\"工作樹狀態\", [\"git\",\"status\",\"--porcelain\"])]
+for label, cmd in checks:
+ r=subprocess.run(cmd,capture_output=True,text=True)
+ print(label, \"exit=\", r.returncode, \"stdout=\", repr(r.stdout))
+ if r.returncode: print(r.stderr)
+'" in /Users/eason/playground/project/agent-mailroom-kil-p1
+ succeeded in 21ms:
+r1 到 r2 無檔案差異 exit= 0 stdout= ''
+基準到受審版 diff check exit= 0 stdout= ''
+基準為受審版祖先 exit= 0 stdout= ''
+工作樹狀態 exit= 0 stdout= ''
+
+codex
+本輪兩項問題均已處理，未發現新增待修正問題；r1 對程式與測試的核對結果可沿用。
+
+- 基準 SHA：`060cc84d8cd00ed0e7ff50448936ef107b1e31b1`
+- 受審 SHA：`0e99924817bc0f7339f2d6580e8f2216be6a17bf`
+- 上輪受審 SHA：`ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf`
+- 審查依據：草案 4.4、[r1 審查紀錄](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/review-p1-r1.md)、更新後交接紀錄與 commit 內容。
+
+**問題清單與處理結果**
+
+1. **r1 P2：已處理。** 新增 commit `0e999248…` 明確指出原訊息「會立即回報」超出證據，改為本專案測試曾出現忙碌錯誤，並聲明保存輸出未量測等待時間、不推論 busy 等待機制一律失效。符合 r1 建議以後續 commit 澄清、保留既有歷史的方式。`Refs`、`Phase` trailer 均可正確解析。
+2. **r1 P3：已處理。** [交接紀錄下一步](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/handoff-p1.md:35)已指定本輪完整受審 SHA，與頂端狀態一致。
+
+目前待修正問題：無。
+
+**驗證結果**
+
+本輪直接核對：
+
+- `ec06c219…` 與 `0e999248…` 的 tree SHA 均為 `5cc4b0a4f3777624a88fdcd9a997578ac1ab0295`。
+- `git diff --exit-code --no-ext-diff ec06c219… 0e999248…`：exit 0、無輸出，確認沒有任何檔案變更。
+- 兩版之間只有一筆 commit，且其父節點就是上輪受審 SHA。
+- 基準到受審版 `git diff --check`：exit 0。
+- 基準為受審版祖先；HEAD 等於受審 SHA；工作樹乾淨。
+- 本機既有遠端追蹤參照分別符合受審 SHA 與基準 SHA；未 fetch，未查證遠端即時狀態。
+
+因檔案內容完全相同，沿用 r1 對鎖範圍、延遲建立、缺表修復、權限、逾時、bridge 例外處理及新增測試意圖的核對結果。本輪另讀取保存輸出：
+
+- 功能版 `abc6f8de…`：完整 pytest **576 passed**，ruff check、format 均 exit 0。
+- 上輪受審內容 `ec06c219…`：identity **24 passed**，ruff check、format 均 exit 0。
+- 200 輪保存結果：基準 137 輪失敗；修正後零失敗、零例外、零查回失敗。
+
+上述測試結果是保存證據，本輪未重新執行。
+
+**未驗證項目**
+
+本輪因無檔案變更，未重跑 pytest、lint、200 輪重現或移除鎖的反向驗證。沿用 r1 的限制：反向驗證沒有獨立保存輸出；200 輪輸出未自行記錄 SHA，版本歸屬依交接紀錄；bridge 實際逾時回報與非 POSIX 行為未獨立驗證。真實 BAT 連線不在規劃範圍。本次通過不代表後續整合驗證或使用者驗收已完成。
+
+**試跑觀察**
+
+全程唯讀，未修改檔案或執行 git 寫入。git 仍回報無法建立 `/tmp/xcrun_db-*` 快取，但上述核對均成功。一次 here-document 指令因沙箱禁止建立暫存檔而未執行，改用 `python3 -B -c` 後完成核對；請整合者轉記試跑紀錄。
+
+審查結論：通過
+tokens used
+44,446
+本輪兩項問題均已處理，未發現新增待修正問題；r1 對程式與測試的核對結果可沿用。
+
+- 基準 SHA：`060cc84d8cd00ed0e7ff50448936ef107b1e31b1`
+- 受審 SHA：`0e99924817bc0f7339f2d6580e8f2216be6a17bf`
+- 上輪受審 SHA：`ec06c219c94635b7df17aeb23c1bda8b6e7c0eaf`
+- 審查依據：草案 4.4、[r1 審查紀錄](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/review-p1-r1.md)、更新後交接紀錄與 commit 內容。
+
+**問題清單與處理結果**
+
+1. **r1 P2：已處理。** 新增 commit `0e999248…` 明確指出原訊息「會立即回報」超出證據，改為本專案測試曾出現忙碌錯誤，並聲明保存輸出未量測等待時間、不推論 busy 等待機制一律失效。符合 r1 建議以後續 commit 澄清、保留既有歷史的方式。`Refs`、`Phase` trailer 均可正確解析。
+2. **r1 P3：已處理。** [交接紀錄下一步](/Users/eason/playground/project/agent-mailroom-records/key-index-init-lock/handoff-p1.md:35)已指定本輪完整受審 SHA，與頂端狀態一致。
+
+目前待修正問題：無。
+
+**驗證結果**
+
+本輪直接核對：
+
+- `ec06c219…` 與 `0e999248…` 的 tree SHA 均為 `5cc4b0a4f3777624a88fdcd9a997578ac1ab0295`。
+- `git diff --exit-code --no-ext-diff ec06c219… 0e999248…`：exit 0、無輸出，確認沒有任何檔案變更。
+- 兩版之間只有一筆 commit，且其父節點就是上輪受審 SHA。
+- 基準到受審版 `git diff --check`：exit 0。
+- 基準為受審版祖先；HEAD 等於受審 SHA；工作樹乾淨。
+- 本機既有遠端追蹤參照分別符合受審 SHA 與基準 SHA；未 fetch，未查證遠端即時狀態。
+
+因檔案內容完全相同，沿用 r1 對鎖範圍、延遲建立、缺表修復、權限、逾時、bridge 例外處理及新增測試意圖的核對結果。本輪另讀取保存輸出：
+
+- 功能版 `abc6f8de…`：完整 pytest **576 passed**，ruff check、format 均 exit 0。
+- 上輪受審內容 `ec06c219…`：identity **24 passed**，ruff check、format 均 exit 0。
+- 200 輪保存結果：基準 137 輪失敗；修正後零失敗、零例外、零查回失敗。
+
+上述測試結果是保存證據，本輪未重新執行。
+
+**未驗證項目**
+
+本輪因無檔案變更，未重跑 pytest、lint、200 輪重現或移除鎖的反向驗證。沿用 r1 的限制：反向驗證沒有獨立保存輸出；200 輪輸出未自行記錄 SHA，版本歸屬依交接紀錄；bridge 實際逾時回報與非 POSIX 行為未獨立驗證。真實 BAT 連線不在規劃範圍。本次通過不代表後續整合驗證或使用者驗收已完成。
+
+**試跑觀察**
+
+全程唯讀，未修改檔案或執行 git 寫入。git 仍回報無法建立 `/tmp/xcrun_db-*` 快取，但上述核對均成功。一次 here-document 指令因沙箱禁止建立暫存檔而未執行，改用 `python3 -B -c` 後完成核對；請整合者轉記試跑紀錄。
+
+審查結論：通過
