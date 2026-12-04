@@ -1,0 +1,11 @@
+feat(mailroom-profile-source-p1): BAT 目標驗證錯誤分別回報找不到、重複與 runtime 不符
+
+目的：agent 綁定失敗時，從錯誤訊息就能看出 terminal 不在指定 profile、重複或 runtime 不符，不必猜測 profile_id。
+關鍵決策：拆分目標驗證錯誤訊息；既有 test_failed_validation_does_not_create_room_or_member 的 runtime／missing 預期字串隨新訊息更新；notifications.py 不改。
+合併前驗證：Codex 審查 r1 需修正（Step 2 證據缺重跑紀錄）、r2 通過，Step 2 以事後重現補證（不追認原始執行順序）；階段分支上 pytest 583 passed、ruff check 與 ruff format --check 通過。未驗證：實機、與 BAT 的整合。
+
+Refs: mailroom-profile-source-plan-v1
+Phase: mailroom-profile-source-p1
+Reviewed-SHA: 3ca4e3a6ef1ed5769f5b81a910bb0d873506364e
+Review: workflow-records:mailroom-profile-source/review-p1-r2.md
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

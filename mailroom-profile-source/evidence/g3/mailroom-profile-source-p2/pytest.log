@@ -1,0 +1,41 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0
+rootdir: /Users/eason/playground/project/agent-mailroom-pse-integ
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.15.1
+collected 586 items
+
+tests/test_api.py ..................                                     [  3%]
+tests/test_bat_poc.py .................................................. [ 11%]
+...................................                                      [ 17%]
+tests/test_bridge_compat.py ....                                         [ 18%]
+tests/test_cli.py .......                                                [ 19%]
+tests/test_delivery_auth.py .................................            [ 25%]
+tests/test_delivery_claims.py .......................................... [ 32%]
+..............................                                           [ 37%]
+tests/test_delivery_credentials.py ..................................... [ 43%]
+                                                                         [ 43%]
+tests/test_delivery_grants.py ..........................                 [ 48%]
+tests/test_delivery_http.py ................................             [ 53%]
+tests/test_delivery_lifecycle.py ..........................              [ 58%]
+tests/test_delivery_migration.py ........................                [ 62%]
+tests/test_delivery_mode_marker.py .......                               [ 63%]
+tests/test_delivery_status.py ..........                                 [ 65%]
+tests/test_delivery_upgrade.py .....                                     [ 65%]
+tests/test_dynamic_registration.py ..................................... [ 72%]
+.......................................................                  [ 81%]
+tests/test_identity.py ........................                          [ 85%]
+tests/test_mcp.py ...........                                            [ 87%]
+tests/test_migration.py ...                                              [ 88%]
+tests/test_notification_access.py ..............                         [ 90%]
+tests/test_notification_integration.py ....................              [ 93%]
+tests/test_notifications.py ....................................         [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/starlette/testclient.py:53
+  /Users/eason/playground/project/agent-mailroom-pse-integ/.venv/lib/python3.13/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 586 passed, 1 warning in 154.89s (0:02:34) ==================

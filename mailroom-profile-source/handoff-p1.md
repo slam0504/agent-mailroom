@@ -2,7 +2,7 @@
 
 ## 目前狀態
 - 分支 feat/mailroom-profile-source-p1-target-errors，頂端 SHA 3ca4e3a6ef1ed5769f5b81a910bb0d873506364e（已推送，遠端相符）；起點 tag mailroom-profile-source-base-v1 = 61ce4bbe7c9d55b4402aeef92cd454ea40e47ce5
-- worktree：/Users/eason/playground/project/agent-mailroom-pse-p1；計畫 r6（SHA-256 d9595dc5…70c4，開工已核對）Task 3 Step 0–5 完成；審查狀態：第 1 輪需修正（Step 2 證據），已補事後重現，待第 2 輪
+- worktree：/Users/eason/playground/project/agent-mailroom-pse-p1；計畫 r6（SHA-256 d9595dc5…70c4，開工已核對）Task 3 Step 0–5 完成；審查狀態（整合者 2026-12-04 更新）：第 1 輪需修正（Step 2 證據）、第 2 輪通過（受審 SHA `3ca4e3a`，review-p1-r2.md）；Step 2 以事後重現補證，不追認原始執行順序符合 r6；G3 已 squash 進整合分支（`be76c76`，chore(verify) `46322db`，583 passed）
 
 ## 階段起點核對（§1 a/b/c 原文）
 ```
@@ -40,7 +40,7 @@ docs/plans/2026-12-04-mailroom-profile-source.md
 - log：/Users/eason/playground/project/bat-mailroom/.scratch/profile-id-r5/g2/mr-p1/step2-repro.txt（另有 step2-repro-portcheck.txt、step2-repro-rebuild.txt、step2-repro-failed.txt、step2-fail-failed.txt、step2-fail-errors.txt）
 - 暫時 worktree 已以 worktree remove --force 移除，worktree list 無殘留、無新分支。
 - Step 3 後第一次全套 8 failed（test_failed_validation 的 runtime／missing 舊 expected），見上偏差；修正後 Step 4：583 passed（= 576 + 7：test_bat_poc 3 個函式、動態註冊 1 個函式×4 個版本參數），ruff 兩條 exit 0。
-- 未驗證：Codex 審查；實機；與 BAT 的整合。
+- 未驗證：實機；與 BAT 的整合。（Codex 審查：r1 需修正、r2 通過，整合者 2026-12-04 更新）
 - 注意：全套 pytest 使用固定埠 18765，同時執行會互撞；p1、p2 與其他 worktree 須序列執行。
 
 ## 下一步

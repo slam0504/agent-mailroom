@@ -1,0 +1,1 @@
+uv sync 後確認埠 18765 無人監聽，pytest 序列執行；pytest、ruff check、ruff format --check 全部 exit 0。計數核對：

@@ -1,0 +1,29 @@
+commit e90fb1598afee910066c2f4989007c56022cc84c
+Author: eason_tseng <slam0504@gmail.com>
+Date:   Fri Dec 4 09:56:32 2026 +0800
+
+    docs(bridge): read BAT profile and terminal id from the agent environment
+    
+    Instructions, tool docstrings, the profile_id field description and docs now tell agents
+    to pass BAT_PROFILE_ID and BAT_AGENT_SESSION_ID from their own terminal environment and to
+    report a missing variable instead of assuming profile default. The API default stays default.
+    
+    Refs: mailroom-profile-source-plan-v1
+    Phase: mailroom-profile-source-p2
+    Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Automatic merge went well; stopped before committing as requested
+Squash commit -- not updating HEAD
+[feat/mailroom-profile-source 0c06f83] feat(mailroom-profile-source-p2): 工具說明改讀 agent 環境中的 BAT_PROFILE_ID
+ 6 files changed, 51 insertions(+), 15 deletions(-)
+MERGED_SHA=0c06f8386e33ae888de343036681bb0b14306d7b
+OK：受測版本 0c06f8386e33ae888de343036681bb0b14306d7b
+pytest passed=586: OK
+pytest no failed/error: OK
+pytest summary: 586 passed, 1 warning in 154.89s (0:02:34)
+ruff check: exit 0
+ruff format --check: exit 0
+[feat/mailroom-profile-source d9aa33f] chore(verify): mailroom-profile-source-p2 整合驗證通過
+To github.com:slam0504/agent-mailroom.git
+   46322db..d9aa33f  feat/mailroom-profile-source -> feat/mailroom-profile-source
+G3-STAGE-DONE mailroom-profile-source-p2 merged=0c06f8386e33ae888de343036681bb0b14306d7b verify=d9aa33f529aece9a78ec09ecaf7a8edf34e6876c
+exit=0

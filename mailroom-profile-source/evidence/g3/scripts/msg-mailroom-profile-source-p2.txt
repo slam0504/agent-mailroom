@@ -1,0 +1,11 @@
+feat(mailroom-profile-source-p2): 工具說明改讀 agent 環境中的 BAT_PROFILE_ID
+
+目的：agent 綁定 BAT 時讀取 terminal 環境的 BAT_PROFILE_ID 與 BAT_AGENT_SESSION_ID，不再假設 profile_id 為 default。
+關鍵決策：改寫 instructions、BatRegistration.profile_id 說明、docs、README 與 prompt；省略 profile_id 仍為 default 以維持相容。
+合併前驗證：Codex 審查 r1 通過；階段分支上 pytest 579 passed（576＋3）、ruff check 與 ruff format --check 通過。未驗證：真實 BAT 環境下 agent 讀 env 的行為（G5）、HTTP API 端到端相容性。
+
+Refs: mailroom-profile-source-plan-v1
+Phase: mailroom-profile-source-p2
+Reviewed-SHA: e90fb1598afee910066c2f4989007c56022cc84c
+Review: workflow-records:mailroom-profile-source/review-p2-r1.md
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

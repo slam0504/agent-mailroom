@@ -1,0 +1,32 @@
+commit 3ca4e3a6ef1ed5769f5b81a910bb0d873506364e
+Author: eason_tseng <slam0504@gmail.com>
+Date:   Fri Dec 4 09:59:16 2026 +0800
+
+    fix(bat): report missing terminal, duplicate and runtime mismatch separately
+    
+    Agents could not tell why a target was rejected; each cause now has its own message that only echoes the caller's profile id, terminal id and runtime.
+    
+    Refs: mailroom-profile-source-plan-v1
+    Phase: mailroom-profile-source-p1
+    Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Updating 61ce4bb..3ca4e3a
+Fast-forward
+Squash commit -- not updating HEAD
+ src/agent_mailroom/bat.py          | 25 +++++++++++++++++++++----
+ tests/test_bat_poc.py              | 32 +++++++++++++++++++++++++++++---
+ tests/test_dynamic_registration.py | 19 +++++++++++++++++--
+ 3 files changed, 67 insertions(+), 9 deletions(-)
+[feat/mailroom-profile-source be76c76] feat(mailroom-profile-source-p1): BAT 目標驗證錯誤分別回報找不到、重複與 runtime 不符
+ 3 files changed, 67 insertions(+), 9 deletions(-)
+MERGED_SHA=be76c7688c249b094e07dfa073f12f5566c4238e
+OK：受測版本 be76c7688c249b094e07dfa073f12f5566c4238e
+pytest passed=583: OK
+pytest no failed/error: OK
+pytest summary: 583 passed, 1 warning in 158.65s (0:02:38)
+ruff check: exit 0
+ruff format --check: exit 0
+[feat/mailroom-profile-source 46322db] chore(verify): mailroom-profile-source-p1 整合驗證通過
+To github.com:slam0504/agent-mailroom.git
+   61ce4bb..46322db  feat/mailroom-profile-source -> feat/mailroom-profile-source
+G3-STAGE-DONE mailroom-profile-source-p1 merged=be76c7688c249b094e07dfa073f12f5566c4238e verify=46322db01fba454c4aaf68738e5658a57513d811
+exit=0

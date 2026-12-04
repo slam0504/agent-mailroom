@@ -37,3 +37,8 @@
 - 審查者／4.4：p1 r1 需修正——Step 2 含無關錯誤（埠衝突）卻沒有依 r6 §1 排除後重跑。新 subagent 以暫時 detached worktree（base src＋受審測試檔）事後重現：23 failed／154 passed／0 error，多出 8 個為 Step 3 後才更新 expected 的參數化案例；交接紀錄明標事後重現。r2 通過（受審 SHA 3ca4e3a 未變）。
 - 審查者／4.4：p2 r1 通過（e90fb15）；觀察 Step 2 以篩選只跑 3 案，與 r6「跑整份 tests/test_mcp.py」有程序差異，全套結果已涵蓋。
 - 審查者／4.4：唯讀沙箱下 pytest 需 `-s -p no:cacheprovider`；here-document 被擋，改用 `python3 -B -c`。全套 pytest 未由審查者重跑，採交接 log。
+
+## 2026-12-04 mailroom-profile-source G3（整合者）
+- 草案小節：4.5、4.6；skill 第 6 節調整 1、2。
+- 發生什麼事：同 BAT，每階段一支腳本一次呼叫完成 4.5＋4.6，驗證末端核對 passed 數。依核定，pytest 序列執行並在 BAT cargo 編譯之前跑完，執行前確認埠 18765 無人監聽；兩次 pytest 均無埠衝突。所有核對一次通過。
+- 環境準備（8.1）：`uv sync` 約 1 秒；每次全套 pytest 約 2 分 35 秒。

@@ -1,0 +1,5 @@
+pytest passed=583: OK
+pytest no failed/error: OK
+pytest summary: 583 passed, 1 warning in 158.65s (0:02:38)
+ruff check: exit 0
+ruff format --check: exit 0
