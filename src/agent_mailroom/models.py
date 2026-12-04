@@ -133,7 +133,13 @@ class BatRegistration(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     runtime: Literal["claude", "codex"]
-    profile_id: SessionId = "default"
+    profile_id: SessionId = Field(
+        default="default",
+        description=(
+            "Your BAT terminal's own profile: the value of BAT_PROFILE_ID. "
+            "Omitted means 'default' for backward compatibility; do not rely on it."
+        ),
+    )
     session_id: SessionId
 
 
