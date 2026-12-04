@@ -29,3 +29,11 @@
 - 整合者／4.7 步驟 3：使用者核准後，在同一次指令中重做步驟 2 核對，再以 `--no-ff` 合併並推送 main。合併 commit `7835baca4e2c259b8e7fbb8fe957221d28b7edad`，第一父 `4775008f585365e34a493886e63091a6f09c835c`、第二父 `c0aed639103bb05cd65811c209fad4235a1711aa`。讀回：本機 main、`origin/main`、`git ls-remote` 遠端 main 均為 `7835baca`，主 checkout 工作樹乾淨；合併結果與 `c0aed63` 檔案樹相同；相對 `4775008` 為 3 個檔案、+193／−21，`git diff --check` 通過。「同一次指令執行、整段回傳 0、暫存腳本已刪除」為整合者執行回報，Git 狀態支持合併結果，但無法重建當時的指令執行過程。
 - 使用者核定（4.7 步驟 3 讀回）：合併與推送通過，流程尚未收尾。合併後未重跑測試，依據為檔案樹與受測版本 `c0aed63` 相同；採用的驗證結果仍是 4.7 步驟 1 的 576 passed、ruff check／format 通過。4.8 分支與 worktree 清理本次不核准，維持現狀。仍未驗證：反向驗證（移除鎖時新測試失敗）無獨立保存輸出、bridge 實際逾時回報、真實 dev BAT 連線、非 POSIX 平台行為；不視為完成使用者驗收。
 - 整合者／4.8（2026-12-02，使用者指示「接手 4.8 清理」）：在 `../agent-mailroom-kil-integ` 以草案 4.8 指令區塊同一次執行（`<repo>-p1` 換成實際路徑 `../agent-mailroom-kil-p1`），回傳 0。`Reviewed-SHA` 取自 squash `9706f5b` 為 `0e99924817bc0f7339f2d6580e8f2216be6a17bf`，驗證紀錄 `524924a` 存在，遠端與本機階段分支頂端皆等於它。已刪除遠端與本機 `feat/key-index-init-lock-p1-filelock`、移除 worktree `../agent-mailroom-kil-p1`（僅含 .venv、快取等 ignored 檔）。讀回：`ls-remote` 只剩 `feat/key-index-init-lock`（`c0aed63`）。草案 4.8 只涵蓋階段分支；整合分支 `feat/key-index-init-lock` 與 `../agent-mailroom-kil-integ` 未處理，草案未規定其刪除時機，待使用者決定。dev-bat-version 的分支／worktree 不在本次範圍。
+
+## 2026-12-04 mailroom-profile-source G2（p1、p2）
+- 整合者／4.3：依 r6 §6 使用 `../agent-mailroom-pse-integ`、`-pse-p1`、`-pse-p2`（草案預設名稱被其他 topic 佔用）。p1、p2 平行派工。
+- 環境準備（8.1）：各 worktree `uv sync` 約 0.4–1 秒（uv cache 命中）。
+- 階段執行者／4.3：`tests/conftest.py` 固定測試埠 18765，p1、p2 同時跑 pytest 互相撞埠（`Address already in use`）：p1 Step 0 549 passed／27 errors、Step 2 另有 28 errors；p2 Step 0 兩次 errors。各自等對方閒置後重跑。建議：同 repo 平行階段的 pytest 需序列執行，或日後另案讓測試埠可設定；是否修訂草案或計畫由人決定。
+- 審查者／4.4：p1 r1 需修正——Step 2 含無關錯誤（埠衝突）卻沒有依 r6 §1 排除後重跑。新 subagent 以暫時 detached worktree（base src＋受審測試檔）事後重現：23 failed／154 passed／0 error，多出 8 個為 Step 3 後才更新 expected 的參數化案例；交接紀錄明標事後重現。r2 通過（受審 SHA 3ca4e3a 未變）。
+- 審查者／4.4：p2 r1 通過（e90fb15）；觀察 Step 2 以篩選只跑 3 案，與 r6「跑整份 tests/test_mcp.py」有程序差異，全套結果已涵蓋。
+- 審查者／4.4：唯讀沙箱下 pytest 需 `-s -p no:cacheprovider`；here-document 被擋，改用 `python3 -B -c`。全套 pytest 未由審查者重跑，採交接 log。
