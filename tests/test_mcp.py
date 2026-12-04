@@ -9,6 +9,7 @@ from mcp import Client, StdioServerParameters
 
 from agent_mailroom.bridge import INSTRUCTIONS, create_mcp
 from agent_mailroom.identity import IdentityStore, open_identity
+from agent_mailroom.models import BatRegistration
 
 
 def bridge(url, state_dir, identity_file=None):
@@ -35,6 +36,22 @@ def test_instructions_check_held_key_before_rebinding_or_takeover():
     assert "old notification credentials" in recovery and "are revoked" in recovery
     handoff = recovery[recovery.index("Before compaction or handoff") :]
     assert "room_id" in handoff and "member_name" in handoff and "BAT terminal ID" in handoff
+
+
+def test_instructions_point_to_bat_env():
+    assert "BAT_PROFILE_ID" in INSTRUCTIONS
+    assert "BAT_AGENT_SESSION_ID" in INSTRUCTIONS
+    assert "never assume profile_id default" in INSTRUCTIONS
+    assert "profile_id: default," not in INSTRUCTIONS
+
+
+def test_bat_registration_schema_describes_profile_source():
+    description = BatRegistration.model_json_schema()["properties"]["profile_id"]["description"]
+    assert "BAT_PROFILE_ID" in description
+
+
+def test_omitted_profile_id_stays_default():
+    assert BatRegistration(runtime="claude", session_id="t1").profile_id == "default"
 
 
 @pytest.mark.anyio
