@@ -223,7 +223,7 @@ def test_profile_output_filters_credentials_and_remote_alias_is_refused(client):
     peer, probe, _ = client
     assert "hidden" not in json.dumps(probe.profiles())
     peer.profile_type = "remote"
-    with pytest.raises(poc.ProbeError, match="local BAT profile"):
+    with pytest.raises(poc.ProbeError, match="is a remote alias"):
         probe.open_profile("default")
     assert all(f["channel"] == "profile:list" for f in peer.sent)
 
@@ -243,8 +243,9 @@ def test_non_claude_targets_never_receive_send(client, preset):
     peer, probe, _ = client
     peer.preset = preset
     probe.open_profile("default")
-    with pytest.raises(poc.ProbeError, match="selected claude runtime"):
+    with pytest.raises(poc.ProbeError, match="is not a claude terminal") as error:
         probe.send("bat-id", "test", "request-1")
+    assert str(preset) not in str(error.value)
     assert not any(f.get("channel") == "claude:send-message" for f in peer.sent)
 
 
@@ -270,9 +271,34 @@ def test_absent_mismatched_or_blocked_session_never_receives_send(client, change
 def test_sdk_id_cannot_be_used_as_bat_id(client):
     peer, probe, _ = client
     probe.open_profile("default")
-    with pytest.raises(poc.ProbeError, match="selected claude runtime"):
+    with pytest.raises(poc.ProbeError, match="was not found in profile"):
         probe.send("sdk-id", "test", "request-1")
     assert not any(f.get("channel") == "claude:send-message" for f in peer.sent)
+
+
+def test_missing_terminal_reports_profile(client):
+    _, probe, _ = client
+    probe.open_profile("default")
+    with pytest.raises(poc.ProbeError, match="was not found in profile 'default'"):
+        probe.target("not-there")
+
+
+def test_duplicate_terminal_reports_count(client, monkeypatch):
+    _, probe, _ = client
+    probe.open_profile("default")
+    terminal = {"id": "bat-id", "agentPreset": "claude-code", "cwd": "/workspace"}
+    monkeypatch.setattr(probe, "terminals", lambda: [terminal, dict(terminal)])
+    with pytest.raises(poc.ProbeError, match="appears 2 times"):
+        probe.target("bat-id")
+
+
+def test_unknown_profile_and_remote_alias_are_distinguished(client):
+    peer, probe, _ = client
+    with pytest.raises(poc.ProbeError, match="BAT profile 'other' was not found"):
+        probe.open_profile("other")
+    peer.profile_type = "remote"
+    with pytest.raises(poc.ProbeError, match="BAT profile 'default' is a remote alias"):
+        probe.open_profile("default")
 
 
 @pytest.mark.parametrize("busy", [False, True])

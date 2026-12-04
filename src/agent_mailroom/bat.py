@@ -243,9 +243,12 @@ class BatProbe:
 
     def open_profile(self, profile_id):
         # Remote profile aliases can forward to a different BAT version/runtime.
-        if not any(p["id"] == profile_id and p["type"] == "local" for p in self.profiles()):
+        found = next((p for p in self.profiles() if p["id"] == profile_id), None)
+        if found is None:
+            raise ProbeError(f"BAT profile '{profile_id}' was not found.")
+        if found["type"] != "local":
             raise ProbeError(
-                "Select an existing local BAT profile; remote aliases are unsupported."
+                f"BAT profile '{profile_id}' is a remote alias; only local profiles are supported."
             )
         info = self.invoke("profile:open", {"profileId": profile_id}, scoped=False)
         if (
@@ -270,8 +273,22 @@ class BatProbe:
     def target(self, session_id, runtime="claude"):
         matches = [t for t in self.terminals() if t["id"] == session_id]
         presets = {"claude": CLAUDE_PRESETS, "codex": {"codex-agent"}}.get(runtime)
-        if presets is None or len(matches) != 1 or matches[0]["agentPreset"] not in presets:
-            raise ProbeError(f"Target must match the selected {runtime} runtime in this profile.")
+        if not matches:
+            raise ProbeError(
+                f"BAT terminal '{session_id}' was not found in profile '{self.profile_id}'. "
+                "If it belongs to another profile, pass that profile id "
+                "(BAT_PROFILE_ID in the terminal's environment)."
+            )
+        if len(matches) != 1:
+            raise ProbeError(
+                f"BAT terminal '{session_id}' appears {len(matches)} times "
+                f"in profile '{self.profile_id}'."
+            )
+        if presets is None or matches[0]["agentPreset"] not in presets:
+            raise ProbeError(
+                f"BAT terminal '{session_id}' in profile '{self.profile_id}' "
+                f"is not a {runtime} terminal."
+            )
         terminal = matches[0]
         meta = self.invoke("claude:get-session-meta", {"sessionId": session_id})
         state = self.invoke("claude:get-session-state", {"sessionId": session_id})
