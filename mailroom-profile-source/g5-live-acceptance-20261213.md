@@ -24,3 +24,9 @@
 ## 使用者核定（2026-12-13）
 
 - 使用者核定接受本次 47/47 實機驗收結果（殘留 PID 已複查結束），授權書重設回 `PENDING_USER_APPROVAL`，核准進入 G6：將 `feat/mailroom-profile-source` 合併回 `main`、推送並清理已合併之 worktree 與本地／遠端分支。
+
+## G6 結案紀錄（2026-12-13）
+
+- 合併前整合驗證 commit：`e2d1b2e`（`pytest -q` 586 passed、`ruff check` 與 `ruff format --check` 全數通過）
+- `main` 合併 commit：`4dd2d6c`（已推送 `origin/main`）
+- 4.8 清理完成：已移除 `agent-mailroom-pse-integ`、`agent-mailroom-pse-p1`、`agent-mailroom-pse-p2` worktrees，並刪除對應 3 個本地與遠端分支；保留 `main` 與 `workflow-records`。
