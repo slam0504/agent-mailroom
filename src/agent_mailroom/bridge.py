@@ -69,9 +69,13 @@ not in the single notification-key reply.
 Calling create_room without a session_key intentionally starts a new collaboration room.
 Use list_members to find registered recipients; registration does not prove they are online.
 send_message stores a message; successful storage does not prove notification or processing.
-If the server has BAT enabled, pass bat={runtime: claude or codex, profile_id: default,
-session_id: YOUR BAT terminal ID} when creating or joining a room. The server validates
-the target and binds your own membership dynamically; never guess a peer's terminal ID.
+If the server has BAT enabled, pass bat={runtime: claude or codex, profile_id: the value of
+BAT_PROFILE_ID, session_id: the value of BAT_AGENT_SESSION_ID} from YOUR OWN terminal environment
+when creating, joining, reconnecting or recovering. Read them yourself (for example
+`printenv BAT_PROFILE_ID BAT_AGENT_SESSION_ID`). If either is missing, do not guess
+(never assume profile_id default); report the missing variable to the user. Use the same
+profile_id for registration and recovery. The server validates the target and binds your own
+membership dynamically; never use a peer's values.
 Registration returns bat_binding along with your private key. Use
 notification_status to inspect your own binding and pending notification. No BAT token is needed.
 Use set_collaboration_state paused to stop new notifications while retaining incoming mail;
@@ -201,8 +205,10 @@ def create_mcp(url: str, identities: IdentityStore, legacy_token: str | None = N
         """Create a new room and register its first member. Share room.room_id with the peer.
 
         Keep session_key private and reuse it on retries to avoid creating a second room.
-        session_id is an optional label. bat.session_id is your actual BAT terminal ID;
-        with bat provided, runtime and workspace are checked before registration is saved.
+        session_id is an optional label. bat.session_id is your actual BAT terminal ID (the value of
+        BAT_AGENT_SESSION_ID) and bat.profile_id is the value of BAT_PROFILE_ID, both read from your
+        own terminal environment; with bat provided, runtime and workspace are checked before
+        registration is saved.
         """
         key, token = credentials(session_key, allocate=True)
         body = CreateRoomRequest(
@@ -233,6 +239,8 @@ def create_mcp(url: str, identities: IdentityStore, legacy_token: str | None = N
         Keep this key for later calls and reconnects. For retries, supply the same key and metadata.
         If workspace is omitted, it inherits the room's workspace label.
         Pass bat to bind or update YOUR notification target; no server restart is needed.
+        bat.profile_id and bat.session_id are the values of BAT_PROFILE_ID and BAT_AGENT_SESSION_ID
+        in your own terminal environment.
         """
         key, token = credentials(session_key, allocate=True)
         body = JoinRequest(
@@ -266,6 +274,8 @@ def create_mcp(url: str, identities: IdentityStore, legacy_token: str | None = N
         --state-dir), recover_session finds nothing, or when you truly hold no key;
         never for connection errors/timeouts or other errors. If resume_session succeeds but
         your terminal changed, use join_room with that same key, identical metadata and the new bat.
+        Take the new bat.profile_id and bat.session_id from BAT_PROFILE_ID and BAT_AGENT_SESSION_ID
+        in your own terminal environment.
         Successful takeover revokes the old key for this room and old notification credentials.
         BAT must no longer list the previous terminal. The replacement must be live in the same
         profile, runtime and workspace. Keep the returned new session_key private and reuse it if
@@ -301,7 +311,8 @@ def create_mcp(url: str, identities: IdentityStore, legacy_token: str | None = N
 
         This is the first, simplest check after restart or context compaction if you hold your key.
         If successful but your BAT terminal ID changed, call join_room with the same key,
-        identical member metadata (including the optional session_id label), and the new bat target.
+        identical member metadata (including the optional session_id label), and the new bat target
+        (BAT_PROFILE_ID and BAT_AGENT_SESSION_ID from your own terminal environment).
         "Unknown session_key" means the current bridge state directory cannot resolve your key;
         if you don't hold a key at all, try recover_session before reconnect_member.
         Connection errors/timeouts do not mean key loss: restore service access and retry this
@@ -320,7 +331,8 @@ def create_mcp(url: str, identities: IdentityStore, legacy_token: str | None = N
     ) -> list[Registration]:
         """Recover YOUR OWN session_key(s) using only your own current BAT terminal ID.
 
-        Never pass a peer's terminal ID. Looks up this bridge's local index by
+        Never pass a peer's values; use BAT_PROFILE_ID and BAT_AGENT_SESSION_ID from your own
+        terminal environment. Looks up this bridge's local index by
         (runtime, profile_id, bat.session_id), confirms each candidate is still live via BAT,
         and rebinds it. An empty list means no match: if your BAT terminal ID changed, fall back
         to reconnect_member with the room_id/member_name you already know.

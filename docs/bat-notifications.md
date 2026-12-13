@@ -34,13 +34,13 @@ Claude 呼叫 `create_room`：
   "member_name": "claude-worker",
   "bat": {
     "runtime": "claude",
-    "profile_id": "default",
+    "profile_id": "<BAT_PROFILE_ID 的值>",
     "session_id": "REPLACE_WITH_YOUR_CLAUDE_TERMINAL_ID"
   }
 }
 ```
 
-以上 workspace、member_name 與 terminal ID 都是範例，並非目前環境的綁定。請填入目標對話實際的 cwd、自選成員名稱與 BAT terminal ID。terminal ID 不能使用 SDK 歷史 session ID，也不能只靠相同工作目錄猜測是哪個 agent。
+以上 workspace、member_name 與 terminal ID 都是範例，並非目前環境的綁定。請填入目標對話實際的 cwd、自選成員名稱，以及自己 terminal 環境中的 `BAT_PROFILE_ID` 與 `BAT_AGENT_SESSION_ID`（可用 `printenv BAT_PROFILE_ID BAT_AGENT_SESSION_ID` 讀取；缺少時請回報，不要猜測或假設 `default`；Codex terminal 目前沒有這兩個變數）。terminal ID 不能使用 SDK 歷史 session ID，也不能只靠相同工作目錄猜測是哪個 agent。
 
 server 會檢查 BAT 版本、profile、runtime 與實際 cwd，再於同一筆交易儲存房間、成員和綁定。BAT 未啟用、連不上或目標不符時，註冊會回傳錯誤，不留下部分註冊資料。
 
@@ -63,13 +63,13 @@ Codex 呼叫 `join_room`，將 `room_id` 換成上一個步驟回傳的值：
   "workspace": "/absolute/path/to/your/workspace",
   "bat": {
     "runtime": "codex",
-    "profile_id": "default",
+    "profile_id": "<BAT_PROFILE_ID 的值>",
     "session_id": "REPLACE_WITH_YOUR_CODEX_TERMINAL_ID"
   }
 }
 ```
 
-`profile_id` 省略時為 `default`；`runtime` 與 `bat.session_id` 必填。`workspace` 省略時，新成員沿用房間工作目錄，既有成員沿用自己的工作目錄。最外層原有的 `session_id` 仍只是可選標籤，與 `bat.session_id` 不同。
+`profile_id` 填 terminal 環境中的 `BAT_PROFILE_ID`；省略時為 `default`（相容用途，不建議依賴）；`runtime` 與 `bat.session_id` 必填。`workspace` 省略時，新成員沿用房間工作目錄，既有成員沿用自己的工作目錄。最外層原有的 `session_id` 仍只是可選標籤，與 `bat.session_id` 不同。
 
 加入後取得 Codex 自己的 key 和通知綁定。兩端都綁定完成後，mailroom 收到新信就會通知對應的 BAT 對話。每個房間中的同一個 BAT terminal 只能綁定一位成員，避免把兩個不同身分送到同一段對話。不同房間可以各自註冊；每位成員的通知都帶有明確 room_id。
 
@@ -104,7 +104,7 @@ server 未啟動、連線錯誤或逾時不代表 key 遺失；先恢復服務�
   "member_name": "claude-worker",
   "bat": {
     "runtime": "claude",
-    "profile_id": "default",
+    "profile_id": "<BAT_PROFILE_ID 的值>",
     "session_id": "REPLACE_WITH_NEW_TERMINAL_ID"
   }
 }

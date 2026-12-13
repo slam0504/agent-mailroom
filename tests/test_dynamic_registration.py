@@ -326,8 +326,8 @@ def test_failed_validation_does_not_create_room_or_member(database, bat, change)
         )
         assert response.status_code == 503
         expected = {
-            "runtime": "runtime",
-            "missing": "runtime",
+            "runtime": "is not a codex terminal",
+            "missing": "was not found in profile",
             "cwd": "cwd",
             "pin": "fingerprint",
             "disabled": "disabled",
@@ -338,6 +338,21 @@ def test_failed_validation_does_not_create_room_or_member(database, bat, change)
                 assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
         if change in ("pin", "disabled"):
             assert not peer.sent  # No token leaks before certificate verification.
+
+
+def test_missing_terminal_detail_names_terminal_and_profile(database, bat):
+    _, settings = bat
+    requested = {**target(), "session_id": "absent"}
+    with TestClient(create_app(database, settings), base_url="http://127.0.0.1") as api:
+        response = api.post(
+            "/rooms",
+            headers=auth("a"),
+            json={"member_name": "claude", "workspace": "/workspace", "bat": requested},
+        )
+        assert response.status_code == 503
+        detail = response.json()["detail"]
+        assert "during target: BAT terminal" in detail
+        assert "'absent' was not found in profile 'default'" in detail
 
 
 def test_concurrent_terminal_claims_leave_exactly_one_registered_member(database, bat):

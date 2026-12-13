@@ -235,7 +235,7 @@ server 未啟動、連線錯誤或逾時不代表 key 遺失；先恢復服務�
 
 先停止舊 server，再執行 `uv sync --locked --extra bat`，並重新載入 MCP bridge。新版第一次開啟舊資料庫時會依舊版 schema 建立同目錄的 `*.vN-backup-*.sqlite3`，再升級至 schema 6。v0.2 加入成員狀態、BAT 綁定與通知紀錄；v0.3 綁定會保留並標為 `claude`，既有通知紀錄不會重送。Codex 必須明確設定綁定。
 
-v0.4／v0.5 資料庫從 schema 4 升級至 5，新增通知憑證雜湊，原綁定與通知紀錄保留。v0.6 新通知附上 notification_key；升級前已送出的舊通知沒有這個憑證，也不會自動重送。v0.7 升級至 schema 6，記錄同一房間內已被新 session 取代的舊身分，防止舊 key 重新加入。v0.5 移除啟動時的房間／成員綁定參數；改用 `serve --bat-fingerprint 指紋` 啟動，之後由 agent 在 `create_room`／`join_room` 的 `bat` 參數提供 `runtime`、`profile_id`、`session_id`。成功註冊回傳自己的 `bat_binding`。已註冊者沿用自己的 key 呼叫 `join_room` 補上綁定，不必另建房間，詳見 [動態註冊流程](docs/bat-notifications.md)。
+v0.4／v0.5 資料庫從 schema 4 升級至 5，新增通知憑證雜湊，原綁定與通知紀錄保留。v0.6 新通知附上 notification_key；升級前已送出的舊通知沒有這個憑證，也不會自動重送。v0.7 升級至 schema 6，記錄同一房間內已被新 session 取代的舊身分，防止舊 key 重新加入。v0.5 移除啟動時的房間／成員綁定參數；改用 `serve --bat-fingerprint 指紋` 啟動，之後由 agent 在 `create_room`／`join_room` 的 `bat` 參數提供 `runtime`、`profile_id`、`session_id`；`profile_id` 與 `session_id` 取自自己 terminal 環境的 `BAT_PROFILE_ID`、`BAT_AGENT_SESSION_ID`，省略 `profile_id` 時仍為 `default`（相容用途）。成功註冊回傳自己的 `bat_binding`。已註冊者沿用自己的 key 呼叫 `join_room` 補上綁定，不必另建房間，詳見 [動態註冊流程](docs/bat-notifications.md)。
 
 同一資料庫只允許一個新版 server 程序持有 `*.sqlite3.server.lock`；請勿以多 worker 啟動。舊版不認得新 schema，回退需停止新版並從備份恢復，會失去備份之後的變更。
 
